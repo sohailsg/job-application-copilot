@@ -1,0 +1,432 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_ToBe2" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.52.0">
+  <bpmn:message id="Message_JS_CatchResume" name="Receive resume and suggestions" />
+  <bpmn:message id="Message_AI_Req" name="Resume request received" />
+  <bpmn:message id="Message_AI_Approved" name="Resume approved" />
+  <bpmn:dataStore id="DataStore_Store" name="Candidate Profile and Learning Store" />
+  <bpmn:collaboration id="Collaboration_ToBe2">
+    <bpmn:participant id="Participant_JobSeeker" name="Job Seeker" processRef="Process_JobSeeker" />
+    <bpmn:participant id="Participant_AIPlatform" name="AI Platform" processRef="Process_AIPlatform" />
+    <bpmn:messageFlow id="Message_Flow_27" sourceRef="JS_SendReq" targetRef="AI_Req" />
+    <bpmn:messageFlow id="Message_Flow_28" sourceRef="AI_SendResume" targetRef="JS_CatchResume" />
+    <bpmn:messageFlow id="Message_Flow_29" sourceRef="JS_SendApprove" targetRef="AI_Approved" />
+    <bpmn:textAnnotation id="Note_Platform"><bpmn:text>Built with open-source or free-tier tools only</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Platform" associationDirection="None" sourceRef="Participant_AIPlatform" targetRef="Note_Platform" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_JobSeeker" isExecutable="false">
+    <bpmn:startEvent id="JS_Start" name="Job accepted (from Process 1)">
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="JS_JoinReq" name="">
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="JS_SendReq" name="Request tailored resume (with my feedback)">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_03</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="JS_CatchResume" name="Receive resume and suggestions">
+      <bpmn:incoming>Flow_03</bpmn:incoming>
+      <bpmn:outgoing>Flow_04</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_JS_CatchResume" messageRef="Message_JS_CatchResume" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="JS_Review" name="Review and edit suggestions">
+      <bpmn:incoming>Flow_04</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="JS_Choice" name="What do I want to do with this resume?">
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+      <bpmn:outgoing>Flow_08</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="JS_SendApprove" name="Approve final resume (send my edited version)">
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+      <bpmn:outgoing>Flow_09</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="JS_End" name="Resume ready (hand-off to Process 3)">
+      <bpmn:incoming>Flow_09</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="JS_EndSkipped" name="Job skipped (return to Process 1)">
+      <bpmn:incoming>Flow_08</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="JS_Start" targetRef="JS_JoinReq" />
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="JS_JoinReq" targetRef="JS_SendReq" />
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="JS_SendReq" targetRef="JS_CatchResume" />
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="JS_CatchResume" targetRef="JS_Review" />
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="JS_Review" targetRef="JS_Choice" />
+    <bpmn:sequenceFlow id="Flow_06" name="Revise" sourceRef="JS_Choice" targetRef="JS_JoinReq" />
+    <bpmn:sequenceFlow id="Flow_07" name="Approve" sourceRef="JS_Choice" targetRef="JS_SendApprove" />
+    <bpmn:sequenceFlow id="Flow_08" name="Skip this job" sourceRef="JS_Choice" targetRef="JS_EndSkipped" />
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="JS_SendApprove" targetRef="JS_End" />
+  </bpmn:process>
+  <bpmn:process id="Process_AIPlatform" isExecutable="false">
+    <bpmn:startEvent id="AI_Req" name="Resume request received">
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_Req" messageRef="Message_AI_Req" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="AI_Analyze" name="Analyze current resume layout and fix formatting for ATS">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_Map" name="Map master profile to the job description and pull in relevant extra items not on the main resume">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataAssociation_01"><bpmn:sourceRef>Store</bpmn:sourceRef></bpmn:dataInputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="AI_JoinDraft" name="">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="AI_Draft" name="Draft tailored resume content from profile facts only">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_Layout" name="Check and fix final layout (length, fonts, ATS-safe format)">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:businessRuleTask id="AI_Rule" name="Calculate ATS score and shortlisting likelihood">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:exclusiveGateway id="AI_Target" name="Score meets target?">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="AI_JoinOut" name="">
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="AI_SendResume" name="Return resume, score and suggestions">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="AI_EndSent" name="Resume and suggestions sent">
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="AI_Tries" name="Tried 3 times?">
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="AI_Improve" name="Improve keywords and wording">
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:startEvent id="AI_Approved" name="Resume approved">
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_Approved" messageRef="Message_AI_Approved" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="AI_Learn" name="Learn: compare suggestion with my final edits and save what I changed">
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataAssociation_02"><bpmn:targetRef>Store</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_SaveFinal" name="Save final version with job-specific name">
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="AI_EndSaved" name="Final version saved">
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="Store" name="Candidate Profile and Learning Store" dataStoreRef="DataStore_Store" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="AI_Req" targetRef="AI_Analyze" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="AI_Analyze" targetRef="AI_Map" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="AI_Map" targetRef="AI_JoinDraft" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="AI_JoinDraft" targetRef="AI_Draft" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="AI_Draft" targetRef="AI_Layout" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="AI_Layout" targetRef="AI_Rule" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="AI_Rule" targetRef="AI_Target" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="AI_JoinOut" targetRef="AI_SendResume" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="AI_SendResume" targetRef="AI_EndSent" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="AI_Approved" targetRef="AI_Learn" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="AI_Learn" targetRef="AI_SaveFinal" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="AI_SaveFinal" targetRef="AI_EndSaved" />
+    <bpmn:sequenceFlow id="Flow_22" name="Yes" sourceRef="AI_Target" targetRef="AI_JoinOut" />
+    <bpmn:sequenceFlow id="Flow_23" name="No" sourceRef="AI_Target" targetRef="AI_Tries" />
+    <bpmn:sequenceFlow id="Flow_24" name="No" sourceRef="AI_Tries" targetRef="AI_Improve" />
+    <bpmn:sequenceFlow id="Flow_25" name="Yes (flag: below target)" sourceRef="AI_Tries" targetRef="AI_JoinOut" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="AI_Improve" targetRef="AI_JoinDraft" />
+    <bpmn:textAnnotation id="Note_Rework"><bpmn:text>Replaces 2-4 manual rework loops</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_Estimate"><bpmn:text>Estimate only; not a guarantee of shortlisting</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_Warning"><bpmn:text>Includes a warning if the score is below target</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Rework" associationDirection="None" sourceRef="AI_Draft" targetRef="Note_Rework" />
+    <bpmn:association id="Association_Note_Estimate" associationDirection="None" sourceRef="AI_Rule" targetRef="Note_Estimate" />
+    <bpmn:association id="Association_Note_Warning" associationDirection="None" sourceRef="AI_SendResume" targetRef="Note_Warning" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_ToBe2">
+      <bpmndi:BPMNShape id="Participant_JobSeeker_di" bpmnElement="Participant_JobSeeker" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="2780" height="360" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_AIPlatform_di" bpmnElement="Participant_AIPlatform" isHorizontal="true">
+        <dc:Bounds x="160" y="560" width="2780" height="500" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Start_di" bpmnElement="JS_Start">
+        <dc:Bounds x="222" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="190" y="231" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_JoinReq_di" bpmnElement="JS_JoinReq" isMarkerVisible="true">
+        <dc:Bounds x="325" y="185" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_SendReq_di" bpmnElement="JS_SendReq">
+        <dc:Bounds x="430" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_CatchResume_di" bpmnElement="JS_CatchResume">
+        <dc:Bounds x="1862" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1830" y="147" width="100" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Review_di" bpmnElement="JS_Review">
+        <dc:Bounds x="1990" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Choice_di" bpmnElement="JS_Choice" isMarkerVisible="true">
+        <dc:Bounds x="2205" y="185" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2112" y="150" width="108" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_SendApprove_di" bpmnElement="JS_SendApprove">
+        <dc:Bounds x="2320" y="165" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_End_di" bpmnElement="JS_End">
+        <dc:Bounds x="2502" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2465" y="231" width="110" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndSkipped_di" bpmnElement="JS_EndSkipped">
+        <dc:Bounds x="2212" y="312" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2175" y="351" width="110" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Req_di" bpmnElement="AI_Req">
+        <dc:Bounds x="472" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="440" y="721" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Analyze_di" bpmnElement="AI_Analyze">
+        <dc:Bounds x="590" y="655" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Map_di" bpmnElement="AI_Map">
+        <dc:Bounds x="775" y="655" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_JoinDraft_di" bpmnElement="AI_JoinDraft" isMarkerVisible="true">
+        <dc:Bounds x="950" y="675" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Draft_di" bpmnElement="AI_Draft">
+        <dc:Bounds x="1045" y="655" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Layout_di" bpmnElement="AI_Layout">
+        <dc:Bounds x="1230" y="655" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Rule_di" bpmnElement="AI_Rule">
+        <dc:Bounds x="1410" y="655" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Target_di" bpmnElement="AI_Target" isMarkerVisible="true">
+        <dc:Bounds x="1575" y="675" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1550" y="643" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_JoinOut_di" bpmnElement="AI_JoinOut" isMarkerVisible="true">
+        <dc:Bounds x="1755" y="675" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_SendResume_di" bpmnElement="AI_SendResume">
+        <dc:Bounds x="1860" y="655" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndSent_di" bpmnElement="AI_EndSent">
+        <dc:Bounds x="2032" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2000" y="721" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Tries_di" bpmnElement="AI_Tries" isMarkerVisible="true">
+        <dc:Bounds x="1575" y="805" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1632" y="792" width="64" height="28" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Improve_di" bpmnElement="AI_Improve">
+        <dc:Bounds x="1330" y="785" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Approved_di" bpmnElement="AI_Approved">
+        <dc:Bounds x="2362" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2330" y="721" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Learn_di" bpmnElement="AI_Learn">
+        <dc:Bounds x="2470" y="655" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_SaveFinal_di" bpmnElement="AI_SaveFinal">
+        <dc:Bounds x="2660" y="655" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndSaved_di" bpmnElement="AI_EndSaved">
+        <dc:Bounds x="2842" y="682" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2810" y="721" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Store_di" bpmnElement="Store">
+        <dc:Bounds x="1475" y="955" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1420" y="1009" width="160" height="30" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Platform_di" bpmnElement="Note_Platform">
+        <dc:Bounds x="200" y="575" width="260" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Rework_di" bpmnElement="Note_Rework">
+        <dc:Bounds x="1000" y="575" width="230" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Estimate_di" bpmnElement="Note_Estimate">
+        <dc:Bounds x="1380" y="590" width="210" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Warning_di" bpmnElement="Note_Warning">
+        <dc:Bounds x="1930" y="590" width="220" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="258" y="210" />
+        <di:waypoint x="325" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="375" y="210" />
+        <di:waypoint x="430" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_di" bpmnElement="Flow_03">
+        <di:waypoint x="550" y="210" />
+        <di:waypoint x="1862" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_di" bpmnElement="Flow_04">
+        <di:waypoint x="1898" y="210" />
+        <di:waypoint x="1990" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="2110" y="210" />
+        <di:waypoint x="2205" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="2230" y="185" />
+        <di:waypoint x="2230" y="100" />
+        <di:waypoint x="350" y="100" />
+        <di:waypoint x="350" y="185" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2236" y="152" width="43" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="2255" y="210" />
+        <di:waypoint x="2320" y="210" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2261" y="213" width="50" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08_di" bpmnElement="Flow_08">
+        <di:waypoint x="2230" y="235" />
+        <di:waypoint x="2230" y="312" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2137" y="239" width="87" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_09_di" bpmnElement="Flow_09">
+        <di:waypoint x="2440" y="210" />
+        <di:waypoint x="2502" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="508" y="700" />
+        <di:waypoint x="590" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="730" y="700" />
+        <di:waypoint x="775" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="915" y="700" />
+        <di:waypoint x="950" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1000" y="700" />
+        <di:waypoint x="1045" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1185" y="700" />
+        <di:waypoint x="1230" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1370" y="700" />
+        <di:waypoint x="1410" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1530" y="700" />
+        <di:waypoint x="1575" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1805" y="700" />
+        <di:waypoint x="1860" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="1980" y="700" />
+        <di:waypoint x="2032" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="2398" y="700" />
+        <di:waypoint x="2470" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="2610" y="700" />
+        <di:waypoint x="2660" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="2800" y="700" />
+        <di:waypoint x="2842" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="1625" y="700" />
+        <di:waypoint x="1755" y="700" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1631" y="703" width="24" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="1600" y="725" />
+        <di:waypoint x="1600" y="805" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1606" y="729" width="18" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="1575" y="830" />
+        <di:waypoint x="1470" y="830" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1551" y="799" width="18" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="1625" y="830" />
+        <di:waypoint x="1780" y="830" />
+        <di:waypoint x="1780" y="725" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1631" y="833" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="1330" y="830" />
+        <di:waypoint x="975" y="830" />
+        <di:waypoint x="975" y="725" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_27_di" bpmnElement="Message_Flow_27">
+        <di:waypoint x="490" y="255" />
+        <di:waypoint x="490" y="682" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_28_di" bpmnElement="Message_Flow_28">
+        <di:waypoint x="1880" y="655" />
+        <di:waypoint x="1880" y="228" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_29_di" bpmnElement="Message_Flow_29">
+        <di:waypoint x="2380" y="255" />
+        <di:waypoint x="2380" y="682" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_01_di" bpmnElement="DataAssociation_01">
+        <di:waypoint x="1500" y="955" />
+        <di:waypoint x="1500" y="930" />
+        <di:waypoint x="845" y="930" />
+        <di:waypoint x="845" y="745" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_02_di" bpmnElement="DataAssociation_02">
+        <di:waypoint x="2540" y="745" />
+        <di:waypoint x="2540" y="930" />
+        <di:waypoint x="1500" y="930" />
+        <di:waypoint x="1500" y="955" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Platform_di" bpmnElement="Association_Note_Platform">
+        <di:waypoint x="330" y="560" />
+        <di:waypoint x="330" y="575" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Rework_di" bpmnElement="Association_Note_Rework">
+        <di:waypoint x="1115" y="655" />
+        <di:waypoint x="1115" y="611" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Estimate_di" bpmnElement="Association_Note_Estimate">
+        <di:waypoint x="1485" y="655" />
+        <di:waypoint x="1485" y="630" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Warning_di" bpmnElement="Association_Note_Warning">
+        <di:waypoint x="1975" y="655" />
+        <di:waypoint x="1975" y="630" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

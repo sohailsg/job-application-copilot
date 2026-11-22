@@ -1,0 +1,9 @@
+body { font: 14px/1.45 system-ui, sans-serif; margin: 0; padding: .8rem; color: #1d2327; background: #fafaf7; }
+@media (prefers-color-scheme: dark) { body { color: #e8eaea; background: #16191b; } input, select { background: #1e2225; color: inherit; } }
+h1 { font-size: 1.1rem; margin: 0 0 .5rem; } h2 { font-size: 1rem; }
+label { display: block; margin: .5rem 0; } input, select { width: 100%; padding: .35rem; box-sizing: border-box; font: inherit; }
+button { font: inherit; padding: .4rem .7rem; border: 1px solid #1f5f8b; background: #1f5f8b; color: #fff; border-radius: 6px; cursor: pointer; margin: .2rem .2rem .2rem 0; }
+button.secondary { background: transparent; color: #1f5f8b; } button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; flex-wrap: wrap; } .hint { color: #5f6b73; font-size: .85rem; }
+ul { padding-left: 1rem; } li { margin: .25rem 0; overflow-wrap: anywhere; } .flag { color: #9a6a00; }
+#msg { padding: .4rem .6rem; border: 1px solid #aaa; border-radius: 6px; } #msg.error { color: #a63232; border-color: #a63232; }

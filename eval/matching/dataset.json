@@ -1,0 +1,91 @@
+{
+  "description": "Hand-labelled evaluation set for requirement-to-profile matching. The persona and postings are synthetic. Labels were written by the author of the project, not by independent annotators.",
+  "label_rules": {
+    "matched": "The profile line states the same skill or experience (naming a specific tool the requirement lists counts).",
+    "partial": "The profile line shows related but not identical skill (a sibling tool, a smaller amount, or basic level).",
+    "gap": "No profile line supports the requirement. Lines that share a word but not the skill (for example SQL for MongoDB) are gaps."
+  },
+  "years_experience": 0.7,
+  "profile": [
+    "Built weekly sales dashboards in Power BI used by 12 regional managers",
+    "Wrote SQL queries in PostgreSQL to clean and join customer and order tables",
+    "Automated monthly reporting in Python with pandas, cutting preparation from 6 hours to 1 hour",
+    "Trained a logistic regression churn model in scikit-learn with 0.81 AUC on a held-out set",
+    "Ran an A/B test on the checkout page and reported the result to the product team",
+    "Presented findings to non-technical stakeholders in weekly meetings",
+    "Built an ETL pipeline that loads CSV exports into a data warehouse each night",
+    "BSc in Statistics, University of Leeds, 2023",
+    "Data analyst intern at a retail company for 8 months",
+    "Version-controlled analysis code with Git and reviewed teammates' pull requests",
+    "Tools: Excel (pivot tables, lookups), Jupyter, Docker basics",
+    "Led a team of 3 interns on a survey analysis project",
+    "Volunteer tutor teaching introductory statistics to first-year students",
+    "Created Matplotlib and seaborn charts for a university research report"
+  ],
+  "postings": [
+    {"id": "P1", "title": "Data Analyst, retail", "min_years": 0.5, "requirements": [
+      {"text": "Proficiency in SQL", "level": "must", "label": "matched", "evidence": 1},
+      {"text": "Experience building dashboards in a BI tool such as Tableau or Power BI", "level": "must", "label": "matched", "evidence": 0},
+      {"text": "Experience with Python for data analysis", "level": "must", "label": "matched", "evidence": 2},
+      {"text": "Experience running A/B tests", "level": "nice", "label": "matched", "evidence": 4},
+      {"text": "Strong communication skills with non-technical stakeholders", "level": "must", "label": "matched", "evidence": 5},
+      {"text": "Experience with Apache Spark", "level": "nice", "label": "gap", "evidence": null}
+    ]},
+    {"id": "P2", "title": "Junior Machine Learning Engineer", "min_years": 0, "requirements": [
+      {"text": "Experience with machine learning models such as regression or classification", "level": "must", "label": "matched", "evidence": 3},
+      {"text": "Python programming", "level": "must", "label": "matched", "evidence": 2},
+      {"text": "Deep learning with PyTorch", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Experience with containers such as Docker", "level": "must", "label": "partial", "evidence": 10},
+      {"text": "Experience with AWS or Azure cloud services", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Familiarity with Git", "level": "nice", "label": "matched", "evidence": 9}
+    ]},
+    {"id": "P3", "title": "Senior Data Engineer", "min_years": 5, "requirements": [
+      {"text": "5+ years of professional data engineering experience", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Workflow orchestration with Airflow", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Large-scale processing with Spark", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Experience building data pipelines or ETL", "level": "must", "label": "matched", "evidence": 6},
+      {"text": "Knowledge of Kubernetes", "level": "nice", "label": "gap", "evidence": null},
+      {"text": "Strong SQL skills", "level": "must", "label": "matched", "evidence": 1}
+    ]},
+    {"id": "P4", "title": "BI Developer", "min_years": 0, "requirements": [
+      {"text": "Experience with Tableau", "level": "must", "label": "partial", "evidence": 0},
+      {"text": "Advanced SQL", "level": "must", "label": "matched", "evidence": 1},
+      {"text": "Experience with MySQL", "level": "must", "label": "partial", "evidence": 1},
+      {"text": "Advanced Excel skills", "level": "must", "label": "matched", "evidence": 10},
+      {"text": "Ability to present insights to business stakeholders", "level": "nice", "label": "matched", "evidence": 5},
+      {"text": "Salesforce CRM administration", "level": "nice", "label": "gap", "evidence": null}
+    ]},
+    {"id": "P5", "title": "Research Assistant, statistics", "min_years": 0, "requirements": [
+      {"text": "Bachelor's degree in statistics, mathematics or a related field", "level": "must", "label": "matched", "evidence": 7},
+      {"text": "Statistical modelling in R or Python", "level": "must", "label": "matched", "evidence": 3},
+      {"text": "Experience analysing survey data", "level": "must", "label": "matched", "evidence": 11},
+      {"text": "Creating charts with Python visualisation libraries", "level": "nice", "label": "matched", "evidence": 13},
+      {"text": "Teaching or tutoring experience", "level": "nice", "label": "matched", "evidence": 12},
+      {"text": "Typesetting reports in LaTeX", "level": "nice", "label": "gap", "evidence": null}
+    ]},
+    {"id": "P6", "title": "Healthcare Analyst", "min_years": 1, "requirements": [
+      {"text": "Experience with healthcare data and HIPAA compliance", "level": "must", "label": "gap", "evidence": null},
+      {"text": "SQL for reporting", "level": "must", "label": "matched", "evidence": 1},
+      {"text": "Time-series forecasting", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Natural language processing", "level": "nice", "label": "gap", "evidence": null},
+      {"text": "Excel pivot tables and lookups", "level": "must", "label": "matched", "evidence": 10},
+      {"text": "At least one year of analytics experience", "level": "must", "label": "partial", "evidence": 8}
+    ]},
+    {"id": "P7", "title": "Analytics Team Lead", "min_years": 3, "requirements": [
+      {"text": "Experience leading or mentoring junior team members", "level": "must", "label": "matched", "evidence": 11},
+      {"text": "Communicating results to executives and non-technical audiences", "level": "must", "label": "matched", "evidence": 5},
+      {"text": "Project Management Professional (PMP) certification", "level": "nice", "label": "gap", "evidence": null},
+      {"text": "Automating recurring reports", "level": "must", "label": "matched", "evidence": 2},
+      {"text": "Experience with SAP", "level": "nice", "label": "gap", "evidence": null}
+    ]},
+    {"id": "P8", "title": "Full-stack Developer", "min_years": 0, "requirements": [
+      {"text": "JavaScript and React", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Java or C++ programming", "level": "must", "label": "gap", "evidence": null},
+      {"text": "NoSQL databases such as MongoDB", "level": "must", "label": "gap", "evidence": null},
+      {"text": "Version control with Git", "level": "must", "label": "matched", "evidence": 9},
+      {"text": "Containerisation with Docker", "level": "nice", "label": "partial", "evidence": 10},
+      {"text": "Graphic design with Photoshop", "level": "nice", "label": "gap", "evidence": null},
+      {"text": "SQL databases", "level": "nice", "label": "matched", "evidence": 1}
+    ]}
+  ]
+}

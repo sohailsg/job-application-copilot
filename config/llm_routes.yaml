@@ -1,0 +1,53 @@
+# LLM gateway routes (FRD 6.2), restated for the gpu-4gb profile of this host (PLAN.md section 3):
+#  - one resident chat model (qwen2.5:3b) serves extractor, drafter and classifier
+#  - context is 4,096 tokens, so every task keeps max_input_tokens + max_output_tokens within 4,096
+#  - one model call at a time (matches OLLAMA_NUM_PARALLEL and GPU_SEMAPHORE_SIZE)
+# For the TDD gpu-8gb or gpu-12gb profile, restore the model names and budgets from FRD 6.2.
+# Cloud routes are listed but never used unless LLM_CLOUD_ENABLED=true (egress override) and the
+# user has the consent record named in policy.cloud_requires_consent.
+gateway:
+  request_timeout_seconds: 60
+  max_concurrency: 1
+  retry: { attempts: 1, backoff_seconds: 2 }
+  json_repair_retries: 1
+  cache: { backend: postgres, ttl_days: 30 }
+providers:
+  ollama:
+    base_url: ${OLLAMA_BASE_URL:-http://ollama:11434}
+    chat_path: /api/chat
+    embed_path: /api/embed
+    options: { temperature: 0.1, num_ctx: 4096, keep_alive: 30m }
+    data_class: local
+  openrouter:
+    base_url: https://openrouter.ai/api/v1
+    chat_path: /chat/completions
+    api_key_file: /run/secrets/openrouter_api_key
+    data_class: cloud
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    api_key_file: /run/secrets/gemini_api_key
+    data_class: cloud
+  anthropic:
+    base_url: https://api.anthropic.com/v1
+    messages_path: /messages
+    api_key_file: /run/secrets/anthropic_api_key
+    data_class: cloud
+models:
+  extractor:   { primary: "ollama:qwen2.5:3b", fallback: ["openrouter:meta-llama/llama-3.3-70b-instruct:free", "gemini:gemini-2.0-flash"] }
+  drafter:     { primary: "ollama:qwen2.5:3b", fallback: ["anthropic:claude-haiku-5-5", "openrouter:meta-llama/llama-3.3-70b-instruct:free"] }
+  classifier:  { primary: "ollama:qwen2.5:3b", fallback: ["gemini:gemini-2.0-flash"] }
+  embedder:    { primary: "ollama:nomic-embed-text", dimension: 768, fallback: ["gemini:text-embedding-004"] }
+tasks:
+  AI_Extract:     { model: extractor,  schema: profile_item,    max_input_tokens: 2800, max_output_tokens: 1200, timeout_seconds: 60 }
+  AI_ExtractJD:   { model: extractor,  schema: job_extraction,  max_input_tokens: 2800, max_output_tokens: 1200, timeout_seconds: 45 }
+  AI_Compare:     { model: classifier, schema: rerank,          max_input_tokens: 3000, max_output_tokens: 600,  timeout_seconds: 30 }
+  AI_Draft:       { model: drafter,    schema: resume_blocks,   max_input_tokens: 2500, max_output_tokens: 1500, timeout_seconds: 60 }
+  AI_Improve:     { model: drafter,    schema: resume_blocks,   max_input_tokens: 2500, max_output_tokens: 1500, timeout_seconds: 60 }
+  AI_Classify:    { model: classifier, schema: field_mapping,   max_input_tokens: 2800, max_output_tokens: 1200, timeout_seconds: 20 }
+  AI_DraftAns:    { model: drafter,    schema: answer_draft,    max_input_tokens: 3000, max_output_tokens: 800,  timeout_seconds: 30 }
+  AI_Suggest:     { model: drafter,    schema: interview_prep,  max_input_tokens: 3000, max_output_tokens: 700,  timeout_seconds: 30 }
+  AI_SendRem:     { model: drafter,    schema: followup_draft,  max_input_tokens: 1500, max_output_tokens: 400,  timeout_seconds: 20 }
+policy:
+  cloud_requires_consent: cloud_models
+  cloud_payload: minimal_fields
+  on_all_routes_failed: queue

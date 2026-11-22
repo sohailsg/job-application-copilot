@@ -1,0 +1,647 @@
+{
+  "model": "nomic-embed-text",
+  "n_requirements": 48,
+  "n_profile_lines": 14,
+  "thresholds": {
+    "match": 0.75,
+    "partial": 0.55
+  },
+  "similarity_stage": {
+    "accuracy": 0.375,
+    "macro_f1": 0.392,
+    "per_class": {
+      "matched": {
+        "precision": 1.0,
+        "recall": 0.16,
+        "f1": 0.276,
+        "support": 25
+      },
+      "partial": {
+        "precision": 0.121,
+        "recall": 0.8,
+        "f1": 0.211,
+        "support": 5
+      },
+      "gap": {
+        "precision": 0.909,
+        "recall": 0.556,
+        "f1": 0.69,
+        "support": 18
+      }
+    },
+    "covered_vs_gap": {
+      "precision": 0.784,
+      "recall": 0.967,
+      "f1": 0.866,
+      "support": 30,
+      "note": "does the profile support the requirement at all"
+    },
+    "confusion": {
+      "matched": {
+        "matched": 4,
+        "partial": 21,
+        "gap": 0
+      },
+      "partial": {
+        "matched": 0,
+        "partial": 4,
+        "gap": 1
+      },
+      "gap": {
+        "matched": 0,
+        "partial": 8,
+        "gap": 10
+      }
+    }
+  },
+  "keyword_baseline": {
+    "accuracy": 0.521,
+    "macro_f1": 0.464,
+    "per_class": {
+      "matched": {
+        "precision": 1.0,
+        "recall": 0.28,
+        "f1": 0.438,
+        "support": 25
+      },
+      "partial": {
+        "precision": 0.111,
+        "recall": 0.4,
+        "f1": 0.174,
+        "support": 5
+      },
+      "gap": {
+        "precision": 0.696,
+        "recall": 0.889,
+        "f1": 0.78,
+        "support": 18
+      }
+    },
+    "covered_vs_gap": {
+      "precision": 0.92,
+      "recall": 0.767,
+      "f1": 0.836,
+      "support": 30,
+      "note": "does the profile support the requirement at all"
+    },
+    "confusion": {
+      "matched": {
+        "matched": 7,
+        "partial": 14,
+        "gap": 4
+      },
+      "partial": {
+        "matched": 0,
+        "partial": 2,
+        "gap": 3
+      },
+      "gap": {
+        "matched": 0,
+        "partial": 2,
+        "gap": 16
+      }
+    }
+  },
+  "evidence_top1": {
+    "model": 0.967,
+    "keyword_baseline": 0.767,
+    "n": 30
+  },
+  "band_agreement": {
+    "accuracy": 0.375,
+    "postings": [
+      {
+        "posting": "P1",
+        "title": "Data Analyst, retail",
+        "gold": "strong",
+        "pred": "poor"
+      },
+      {
+        "posting": "P2",
+        "title": "Junior Machine Learning Engineer",
+        "gold": "partial",
+        "pred": "poor"
+      },
+      {
+        "posting": "P3",
+        "title": "Senior Data Engineer",
+        "gold": "poor",
+        "pred": "poor"
+      },
+      {
+        "posting": "P4",
+        "title": "BI Developer",
+        "gold": "partial",
+        "pred": "poor"
+      },
+      {
+        "posting": "P5",
+        "title": "Research Assistant, statistics",
+        "gold": "strong",
+        "pred": "partial"
+      },
+      {
+        "posting": "P6",
+        "title": "Healthcare Analyst",
+        "gold": "poor",
+        "pred": "poor"
+      },
+      {
+        "posting": "P7",
+        "title": "Analytics Team Lead",
+        "gold": "poor",
+        "pred": "poor"
+      },
+      {
+        "posting": "P8",
+        "title": "Full-stack Developer",
+        "gold": "poor",
+        "pred": "partial"
+      }
+    ]
+  },
+  "sweep_in_sample": [
+    {
+      "match": 0.65,
+      "partial": 0.45,
+      "accuracy": 0.396
+    },
+    {
+      "match": 0.65,
+      "partial": 0.5,
+      "accuracy": 0.417
+    },
+    {
+      "match": 0.65,
+      "partial": 0.55,
+      "accuracy": 0.562
+    },
+    {
+      "match": 0.65,
+      "partial": 0.6,
+      "accuracy": 0.625
+    },
+    {
+      "match": 0.7,
+      "partial": 0.45,
+      "accuracy": 0.271
+    },
+    {
+      "match": 0.7,
+      "partial": 0.5,
+      "accuracy": 0.292
+    },
+    {
+      "match": 0.7,
+      "partial": 0.55,
+      "accuracy": 0.438
+    },
+    {
+      "match": 0.7,
+      "partial": 0.6,
+      "accuracy": 0.5
+    },
+    {
+      "match": 0.7,
+      "partial": 0.65,
+      "accuracy": 0.521
+    },
+    {
+      "match": 0.75,
+      "partial": 0.45,
+      "accuracy": 0.208
+    },
+    {
+      "match": 0.75,
+      "partial": 0.5,
+      "accuracy": 0.229
+    },
+    {
+      "match": 0.75,
+      "partial": 0.55,
+      "accuracy": 0.375
+    },
+    {
+      "match": 0.75,
+      "partial": 0.6,
+      "accuracy": 0.438
+    },
+    {
+      "match": 0.75,
+      "partial": 0.65,
+      "accuracy": 0.458
+    },
+    {
+      "match": 0.8,
+      "partial": 0.45,
+      "accuracy": 0.125
+    },
+    {
+      "match": 0.8,
+      "partial": 0.5,
+      "accuracy": 0.146
+    },
+    {
+      "match": 0.8,
+      "partial": 0.55,
+      "accuracy": 0.292
+    },
+    {
+      "match": 0.8,
+      "partial": 0.6,
+      "accuracy": 0.354
+    },
+    {
+      "match": 0.8,
+      "partial": 0.65,
+      "accuracy": 0.375
+    },
+    {
+      "match": 0.85,
+      "partial": 0.45,
+      "accuracy": 0.125
+    },
+    {
+      "match": 0.85,
+      "partial": 0.5,
+      "accuracy": 0.146
+    },
+    {
+      "match": 0.85,
+      "partial": 0.55,
+      "accuracy": 0.292
+    },
+    {
+      "match": 0.85,
+      "partial": 0.6,
+      "accuracy": 0.354
+    },
+    {
+      "match": 0.85,
+      "partial": 0.65,
+      "accuracy": 0.375
+    }
+  ],
+  "errors": [
+    {
+      "posting": "P1",
+      "text": "Proficiency in SQL",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 1,
+      "sim": 0.629,
+      "top": 1,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 1
+    },
+    {
+      "posting": "P1",
+      "text": "Experience building dashboards in a BI tool such as Tableau or Power BI",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 0,
+      "sim": 0.727,
+      "top": 0,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 0
+    },
+    {
+      "posting": "P1",
+      "text": "Experience with Python for data analysis",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 2,
+      "sim": 0.605,
+      "top": 2,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 2
+    },
+    {
+      "posting": "P1",
+      "text": "Experience running A/B tests",
+      "level": "nice",
+      "gold": "matched",
+      "gold_evidence": 4,
+      "sim": 0.684,
+      "top": 4,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 4
+    },
+    {
+      "posting": "P1",
+      "text": "Strong communication skills with non-technical stakeholders",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 5,
+      "sim": 0.666,
+      "top": 5,
+      "pred": "partial",
+      "baseline": "matched",
+      "baseline_top": 5
+    },
+    {
+      "posting": "P2",
+      "text": "Experience with machine learning models such as regression or classification",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 3,
+      "sim": 0.686,
+      "top": 3,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 3
+    },
+    {
+      "posting": "P2",
+      "text": "Python programming",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 2,
+      "sim": 0.666,
+      "top": 2,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 2
+    },
+    {
+      "posting": "P2",
+      "text": "Familiarity with Git",
+      "level": "nice",
+      "gold": "matched",
+      "gold_evidence": 9,
+      "sim": 0.635,
+      "top": 9,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 9
+    },
+    {
+      "posting": "P3",
+      "text": "5+ years of professional data engineering experience",
+      "level": "must",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.664,
+      "top": 8,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 6
+    },
+    {
+      "posting": "P3",
+      "text": "Experience building data pipelines or ETL",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 6,
+      "sim": 0.718,
+      "top": 6,
+      "pred": "partial",
+      "baseline": "matched",
+      "baseline_top": 6
+    },
+    {
+      "posting": "P3",
+      "text": "Strong SQL skills",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 1,
+      "sim": 0.618,
+      "top": 1,
+      "pred": "partial",
+      "baseline": "matched",
+      "baseline_top": 1
+    },
+    {
+      "posting": "P4",
+      "text": "Experience with Tableau",
+      "level": "must",
+      "gold": "partial",
+      "gold_evidence": 0,
+      "sim": 0.495,
+      "top": 2,
+      "pred": "gap",
+      "baseline": "gap",
+      "baseline_top": 0
+    },
+    {
+      "posting": "P4",
+      "text": "Advanced SQL",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 1,
+      "sim": 0.646,
+      "top": 1,
+      "pred": "partial",
+      "baseline": "matched",
+      "baseline_top": 1
+    },
+    {
+      "posting": "P4",
+      "text": "Advanced Excel skills",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 10,
+      "sim": 0.591,
+      "top": 10,
+      "pred": "partial",
+      "baseline": "matched",
+      "baseline_top": 10
+    },
+    {
+      "posting": "P4",
+      "text": "Ability to present insights to business stakeholders",
+      "level": "nice",
+      "gold": "matched",
+      "gold_evidence": 5,
+      "sim": 0.666,
+      "top": 5,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 5
+    },
+    {
+      "posting": "P5",
+      "text": "Statistical modelling in R or Python",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 3,
+      "sim": 0.629,
+      "top": 3,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 2
+    },
+    {
+      "posting": "P5",
+      "text": "Experience analysing survey data",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 11,
+      "sim": 0.627,
+      "top": 11,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 6
+    },
+    {
+      "posting": "P5",
+      "text": "Creating charts with Python visualisation libraries",
+      "level": "nice",
+      "gold": "matched",
+      "gold_evidence": 13,
+      "sim": 0.634,
+      "top": 13,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 2
+    },
+    {
+      "posting": "P5",
+      "text": "Teaching or tutoring experience",
+      "level": "nice",
+      "gold": "matched",
+      "gold_evidence": 12,
+      "sim": 0.698,
+      "top": 12,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 12
+    },
+    {
+      "posting": "P5",
+      "text": "Typesetting reports in LaTeX",
+      "level": "nice",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.597,
+      "top": 13,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 13
+    },
+    {
+      "posting": "P6",
+      "text": "SQL for reporting",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 1,
+      "sim": 0.732,
+      "top": 1,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 1
+    },
+    {
+      "posting": "P6",
+      "text": "Time-series forecasting",
+      "level": "must",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.601,
+      "top": 2,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 0
+    },
+    {
+      "posting": "P6",
+      "text": "Natural language processing",
+      "level": "nice",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.566,
+      "top": 9,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 0
+    },
+    {
+      "posting": "P7",
+      "text": "Experience leading or mentoring junior team members",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 11,
+      "sim": 0.59,
+      "top": 11,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 4
+    },
+    {
+      "posting": "P7",
+      "text": "Communicating results to executives and non-technical audiences",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 5,
+      "sim": 0.7,
+      "top": 5,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 5
+    },
+    {
+      "posting": "P7",
+      "text": "Project Management Professional (PMP) certification",
+      "level": "nice",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.562,
+      "top": 13,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 11
+    },
+    {
+      "posting": "P7",
+      "text": "Automating recurring reports",
+      "level": "must",
+      "gold": "matched",
+      "gold_evidence": 2,
+      "sim": 0.603,
+      "top": 2,
+      "pred": "partial",
+      "baseline": "partial",
+      "baseline_top": 13
+    },
+    {
+      "posting": "P8",
+      "text": "JavaScript and React",
+      "level": "must",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.555,
+      "top": 9,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 0
+    },
+    {
+      "posting": "P8",
+      "text": "NoSQL databases such as MongoDB",
+      "level": "must",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.606,
+      "top": 1,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 0
+    },
+    {
+      "posting": "P8",
+      "text": "Graphic design with Photoshop",
+      "level": "nice",
+      "gold": "gap",
+      "gold_evidence": null,
+      "sim": 0.553,
+      "top": 13,
+      "pred": "partial",
+      "baseline": "gap",
+      "baseline_top": 0
+    }
+  ]
+}

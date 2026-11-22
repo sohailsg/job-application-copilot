@@ -1,0 +1,72 @@
+{
+  "_comment": "Input for scripts/prepare_bpmn.py. Everything the documentation-grade diagrams lack to run in Camunda 8: a unique process id per file, FEEL conditions and a default flow per splitting gateway (FRD 5.2), correlation keys for message catch events (FRD 5.4), and timer expressions (TDD 4.8). Workers must set the variables these expressions read.",
+  "source_process_id": "Process_AIPlatform",
+  "execution_platform_version": "8.10.0",
+  "task_retries": "3",
+  "notify_job_type": "copilot.notify",
+  "notify_channels": { "default": "inbox" },
+  "files": {
+    "ToBe1_Profile_and_Fit_Check.bpmn": {
+      "process_id": "Copilot_ToBe1_ProfileAndFitCheck",
+      "process_name": "Copilot: profile and fit check",
+      "gateways": {
+        "AI_App": {
+          "conditions": { "Flow_32": "=already_applied = true or closed = true" },
+          "default": "Flow_31"
+        },
+        "AI_Fit": {
+          "conditions": {
+            "Flow_33": "=band = \"strong\"",
+            "Flow_34": "=band = \"partial\""
+          },
+          "default": "Flow_35"
+        }
+      },
+      "correlation_keys": {},
+      "timers": {}
+    },
+    "ToBe2_Resume_Engine.bpmn": {
+      "process_id": "Copilot_ToBe2_ResumeEngine",
+      "process_name": "Copilot: resume engine",
+      "gateways": {
+        "AI_Target": {
+          "conditions": { "Flow_22": "=ats_score != null and ats_target != null and ats_score >= ats_target" },
+          "default": "Flow_23"
+        },
+        "AI_Tries": {
+          "conditions": { "Flow_24": "=iterations != null and iterations < 3" },
+          "default": "Flow_25"
+        }
+      },
+      "correlation_keys": {},
+      "timers": {}
+    },
+    "ToBe3a_Fill_and_Submit.bpmn": {
+      "process_id": "Copilot_ToBe3a_FillAndSubmit",
+      "process_name": "Copilot: fill and submit",
+      "gateways": {},
+      "correlation_keys": {},
+      "timers": {}
+    },
+    "ToBe3b_Track_and_Follow_Up.bpmn": {
+      "process_id": "Copilot_ToBe3b_TrackAndFollowUp",
+      "process_name": "Copilot: track and follow up",
+      "gateways": {
+        "AI_Invite": {
+          "conditions": { "Flow_32": "=outcome_type = \"interview\" or outcome_type = \"test\"" },
+          "default": "Flow_33"
+        }
+      },
+      "correlation_keys": {
+        "AI_CatchWd": "=application_id",
+        "AI_CatchWd2": "=application_id",
+        "AI_CatchReply": "=application_id",
+        "AI_CatchReply2": "=application_id"
+      },
+      "timers": {
+        "AI_Timer": "=followup_wait",
+        "AI_Timer2": "=second_wait"
+      }
+    }
+  }
+}

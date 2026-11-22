@@ -1,0 +1,20 @@
+# Optional internet access (TDD section 4.2). Applying this file does not grant consent:
+# the LLM gateway still refuses a cloud route without a consent record.
+# Use: docker compose -f docker-compose.yml -f docker-compose.egress.yml up -d
+networks:
+  egress:
+    driver: bridge
+
+services:
+  n8n:
+    networks: [egress]
+  copilot-worker:
+    networks: [egress]
+    environment:
+      LLM_CLOUD_ENABLED: "true"
+  clamav:
+    networks: [egress]
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "false"
+  ollama:
+    networks: [egress]

@@ -1,0 +1,585 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_ToBe3b" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.52.0">
+  <bpmn:message id="Message_JS_Reminder" name="Receive follow-up reminder" />
+  <bpmn:message id="Message_JS_Outcome" name="Receive outcome update" />
+  <bpmn:message id="Message_AI_CatchWd" name="Candidate marks application withdrawn" />
+  <bpmn:message id="Message_AI_CatchReply" name="Reply detected (email or manual update)" />
+  <bpmn:dataStore id="DataStore_StoreA" name="Candidate Profile and Learning Store" />
+  <bpmn:collaboration id="Collaboration_ToBe3b">
+    <bpmn:participant id="Participant_JobSeeker" name="Job Seeker" processRef="Process_JobSeeker" />
+    <bpmn:participant id="Participant_AIPlatform" name="AI Platform" processRef="Process_AIPlatform" />
+    <bpmn:participant id="Participant_Email" name="Employer / Recruiter Email" />
+    <bpmn:messageFlow id="Message_Flow_35" sourceRef="JS_SendWithdraw" targetRef="AI_CatchWd" />
+    <bpmn:messageFlow id="Message_Flow_36" sourceRef="JS_SendWithdraw" targetRef="AI_CatchWd2" />
+    <bpmn:messageFlow id="Message_Flow_37" sourceRef="AI_SendRem" targetRef="JS_Reminder" />
+    <bpmn:messageFlow id="Message_Flow_38" sourceRef="Participant_Email" targetRef="AI_CatchReply" />
+    <bpmn:messageFlow id="Message_Flow_39" sourceRef="Participant_Email" targetRef="AI_CatchReply2" />
+    <bpmn:messageFlow id="Message_Flow_40" sourceRef="AI_Notify" targetRef="JS_Outcome" />
+    <bpmn:textAnnotation id="Note_Platform"><bpmn:text>Built with open-source or free-tier tools only</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Platform" associationDirection="None" sourceRef="Participant_AIPlatform" targetRef="Note_Platform" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_JobSeeker" isExecutable="false">
+    <bpmn:startEvent id="JS_Start" name="Application submitted (from Process 3a)">
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:endEvent id="JS_EndTracked" name="Application handed to tracker (return to Process 1)">
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="JS_StartWithdraw" name="Decide to withdraw">
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sendTask id="JS_SendWithdraw" name="Withdraw application">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_03</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="JS_EndWithdrawn" name="Application withdrawn">
+      <bpmn:incoming>Flow_03</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="JS_Reminder" name="Receive follow-up reminder">
+      <bpmn:outgoing>Flow_04</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_JS_Reminder" messageRef="Message_JS_Reminder" />
+    </bpmn:startEvent>
+    <bpmn:userTask id="JS_Followup" name="Review and send follow-up email">
+      <bpmn:incoming>Flow_04</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="JS_EndFollowup" name="Follow-up sent (return to Process 1)">
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="JS_Outcome" name="Receive outcome update">
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_JS_Outcome" messageRef="Message_JS_Outcome" />
+    </bpmn:startEvent>
+    <bpmn:endEvent id="JS_EndOutcome" name="Outcome seen (return to Process 1)">
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="JS_Start" targetRef="JS_EndTracked" />
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="JS_StartWithdraw" targetRef="JS_SendWithdraw" />
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="JS_SendWithdraw" targetRef="JS_EndWithdrawn" />
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="JS_Reminder" targetRef="JS_Followup" />
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="JS_Followup" targetRef="JS_EndFollowup" />
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="JS_Outcome" targetRef="JS_EndOutcome" />
+  </bpmn:process>
+  <bpmn:process id="Process_AIPlatform" isExecutable="false">
+    <bpmn:startEvent id="AI_Start" name="Submission confirmed (from Process 3a)">
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="AI_Log" name="Log application with source, date and resume version">
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+      <bpmn:outgoing>Flow_08</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataAssociation_01"><bpmn:targetRef>StoreA</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_LearnAns" name="Learn: save approved answers for reuse">
+      <bpmn:incoming>Flow_08</bpmn:incoming>
+      <bpmn:outgoing>Flow_09</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataAssociation_02"><bpmn:targetRef>StoreA</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:eventBasedGateway id="AI_Wait" name="Wait for outcome">
+      <bpmn:incoming>Flow_09</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="AI_CatchWd" name="Candidate marks application withdrawn">
+      <bpmn:incoming>Flow_25</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_CatchWd" messageRef="Message_AI_CatchWd" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="AI_UpdateWd" name="Update status">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="AI_EndWd" name="Withdrawal recorded">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="AI_Timer" name="21 days with no reply">
+      <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_AI_Timer"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P21D</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sendTask id="AI_SendRem" name="Send reminder with draft follow-up email">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="AI_CatchReply" name="Reply detected (email or manual update)">
+      <bpmn:incoming>Flow_27</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_CatchReply" messageRef="Message_AI_CatchReply" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:eventBasedGateway id="AI_Wait2" name="Wait for outcome after follow-up">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="AI_CatchWd2" name="Candidate marks application withdrawn">
+      <bpmn:incoming>Flow_28</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_CatchWd2" messageRef="Message_AI_CatchWd" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="AI_UpdateWd2" name="Update status">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="AI_EndWd2" name="Withdrawal recorded">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="AI_Timer2" name="14 more days with no reply">
+      <bpmn:incoming>Flow_29</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_AI_Timer2"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P14D</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="AI_UpdateNR" name="Update status: no response">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_LearnNR" name="Learn: record no response">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataAssociation_03"><bpmn:targetRef>StoreB</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="AI_EndNR" name="No response recorded (return to Process 1)">
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="AI_CatchReply2" name="Reply detected (email or manual update)">
+      <bpmn:incoming>Flow_30</bpmn:incoming>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_CatchReply2" messageRef="Message_AI_CatchReply" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="AI_JoinReply" name="">
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:incoming>Flow_31</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="AI_UpdateReply" name="Update status">
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_LearnOut" name="Learn: record outcome (rejected, interview, test)">
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DataAssociation_04"><bpmn:targetRef>StoreB</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="AI_Invite" name="Interview or test invite?">
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+      <bpmn:outgoing>Flow_33</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="AI_Suggest" name="Suggest preparation from the job description and my profile">
+      <bpmn:incoming>Flow_32</bpmn:incoming>
+      <bpmn:outgoing>Flow_34</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="AI_JoinPrep" name="">
+      <bpmn:incoming>Flow_33</bpmn:incoming>
+      <bpmn:incoming>Flow_34</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sendTask id="AI_Notify" name="Notify candidate of outcome">
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="AI_EndNotify" name="Candidate notified">
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="StoreA" name="Candidate Profile and Learning Store" dataStoreRef="DataStore_StoreA" />
+    <bpmn:dataStoreReference id="StoreB" name="Candidate Profile and Learning Store" dataStoreRef="DataStore_StoreA" />
+    <bpmn:sequenceFlow id="Flow_07" sourceRef="AI_Start" targetRef="AI_Log" />
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="AI_Log" targetRef="AI_LearnAns" />
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="AI_LearnAns" targetRef="AI_Wait" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="AI_CatchWd" targetRef="AI_UpdateWd" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="AI_UpdateWd" targetRef="AI_EndWd" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="AI_Timer" targetRef="AI_SendRem" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="AI_SendRem" targetRef="AI_Wait2" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="AI_CatchWd2" targetRef="AI_UpdateWd2" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="AI_UpdateWd2" targetRef="AI_EndWd2" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="AI_Timer2" targetRef="AI_UpdateNR" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="AI_UpdateNR" targetRef="AI_LearnNR" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="AI_LearnNR" targetRef="AI_EndNR" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="AI_CatchReply" targetRef="AI_JoinReply" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="AI_JoinReply" targetRef="AI_UpdateReply" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="AI_UpdateReply" targetRef="AI_LearnOut" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="AI_LearnOut" targetRef="AI_Invite" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="AI_JoinPrep" targetRef="AI_Notify" />
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="AI_Notify" targetRef="AI_EndNotify" />
+    <bpmn:sequenceFlow id="Flow_25" name="Withdrawn" sourceRef="AI_Wait" targetRef="AI_CatchWd" />
+    <bpmn:sequenceFlow id="Flow_26" name="No reply" sourceRef="AI_Wait" targetRef="AI_Timer" />
+    <bpmn:sequenceFlow id="Flow_27" name="Reply arrives" sourceRef="AI_Wait" targetRef="AI_CatchReply" />
+    <bpmn:sequenceFlow id="Flow_28" name="Withdrawn" sourceRef="AI_Wait2" targetRef="AI_CatchWd2" />
+    <bpmn:sequenceFlow id="Flow_29" name="No reply" sourceRef="AI_Wait2" targetRef="AI_Timer2" />
+    <bpmn:sequenceFlow id="Flow_30" name="Reply arrives" sourceRef="AI_Wait2" targetRef="AI_CatchReply2" />
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="AI_CatchReply2" targetRef="AI_JoinReply" />
+    <bpmn:sequenceFlow id="Flow_32" name="Yes" sourceRef="AI_Invite" targetRef="AI_Suggest" />
+    <bpmn:sequenceFlow id="Flow_33" name="No" sourceRef="AI_Invite" targetRef="AI_JoinPrep" />
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="AI_Suggest" targetRef="AI_JoinPrep" />
+    <bpmn:textAnnotation id="Note_Silence"><bpmn:text>Replaces no-reply guesswork after 14-21 days</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Silence" associationDirection="None" sourceRef="AI_Timer" targetRef="Note_Silence" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_ToBe3b">
+      <bpmndi:BPMNShape id="Participant_JobSeeker_di" bpmnElement="Participant_JobSeeker" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="2120" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_AIPlatform_di" bpmnElement="Participant_AIPlatform" isHorizontal="true">
+        <dc:Bounds x="160" y="450" width="2120" height="750" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Email_di" bpmnElement="Participant_Email" isHorizontal="true">
+        <dc:Bounds x="160" y="1350" width="2120" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Start_di" bpmnElement="JS_Start">
+        <dc:Bounds x="237" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="205" y="211" width="100" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndTracked_di" bpmnElement="JS_EndTracked">
+        <dc:Bounds x="422" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="350" y="211" width="180" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_StartWithdraw_di" bpmnElement="JS_StartWithdraw">
+        <dc:Bounds x="642" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="610" y="211" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_SendWithdraw_di" bpmnElement="JS_SendWithdraw">
+        <dc:Bounds x="730" y="145" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndWithdrawn_di" bpmnElement="JS_EndWithdrawn">
+        <dc:Bounds x="902" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="851" y="211" width="138" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Reminder_di" bpmnElement="JS_Reminder">
+        <dc:Bounds x="972" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="940" y="140" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Followup_di" bpmnElement="JS_Followup">
+        <dc:Bounds x="1070" y="145" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndFollowup_di" bpmnElement="JS_EndFollowup">
+        <dc:Bounds x="1252" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1215" y="211" width="110" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Outcome_di" bpmnElement="JS_Outcome">
+        <dc:Bounds x="2067" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2035" y="140" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndOutcome_di" bpmnElement="JS_EndOutcome">
+        <dc:Bounds x="2182" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2145" y="211" width="110" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Start_di" bpmnElement="AI_Start">
+        <dc:Bounds x="237" y="657" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="205" y="696" width="100" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Log_di" bpmnElement="AI_Log">
+        <dc:Bounds x="310" y="630" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_LearnAns_di" bpmnElement="AI_LearnAns">
+        <dc:Bounds x="495" y="630" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Wait_di" bpmnElement="AI_Wait">
+        <dc:Bounds x="675" y="650" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="650" y="618" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_CatchWd_di" bpmnElement="AI_CatchWd">
+        <dc:Bounds x="772" y="787" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="745" y="826" width="90" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_UpdateWd_di" bpmnElement="AI_UpdateWd">
+        <dc:Bounds x="880" y="760" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndWd_di" bpmnElement="AI_EndWd">
+        <dc:Bounds x="1052" y="787" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1025" y="826" width="90" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Timer_di" bpmnElement="AI_Timer">
+        <dc:Bounds x="842" y="657" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="820" y="696" width="80" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_SendRem_di" bpmnElement="AI_SendRem">
+        <dc:Bounds x="930" y="630" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_CatchReply_di" bpmnElement="AI_CatchReply">
+        <dc:Bounds x="842" y="917" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="795" y="885" width="130" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Wait2_di" bpmnElement="AI_Wait2">
+        <dc:Bounds x="1095" y="650" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1058" y="702" width="56" height="52" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_CatchWd2_di" bpmnElement="AI_CatchWd2">
+        <dc:Bounds x="1222" y="527" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1195" y="566" width="90" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_UpdateWd2_di" bpmnElement="AI_UpdateWd2">
+        <dc:Bounds x="1330" y="500" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndWd2_di" bpmnElement="AI_EndWd2">
+        <dc:Bounds x="1512" y="527" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1485" y="566" width="90" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Timer2_di" bpmnElement="AI_Timer2">
+        <dc:Bounds x="1222" y="657" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1195" y="625" width="90" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_UpdateNR_di" bpmnElement="AI_UpdateNR">
+        <dc:Bounds x="1330" y="630" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_LearnNR_di" bpmnElement="AI_LearnNR">
+        <dc:Bounds x="1515" y="630" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndNR_di" bpmnElement="AI_EndNR">
+        <dc:Bounds x="1712" y="657" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1665" y="696" width="130" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_CatchReply2_di" bpmnElement="AI_CatchReply2">
+        <dc:Bounds x="1222" y="787" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1185" y="742" width="110" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_JoinReply_di" bpmnElement="AI_JoinReply" isMarkerVisible="true">
+        <dc:Bounds x="1335" y="910" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_UpdateReply_di" bpmnElement="AI_UpdateReply">
+        <dc:Bounds x="1430" y="890" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_LearnOut_di" bpmnElement="AI_LearnOut">
+        <dc:Bounds x="1615" y="890" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Invite_di" bpmnElement="AI_Invite" isMarkerVisible="true">
+        <dc:Bounds x="1800" y="910" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1770" y="878" width="110" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Suggest_di" bpmnElement="AI_Suggest">
+        <dc:Bounds x="1890" y="1020" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_JoinPrep_di" bpmnElement="AI_JoinPrep" isMarkerVisible="true">
+        <dc:Bounds x="1935" y="910" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Notify_di" bpmnElement="AI_Notify">
+        <dc:Bounds x="2025" y="890" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndNotify_di" bpmnElement="AI_EndNotify">
+        <dc:Bounds x="2182" y="917" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2150" y="956" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StoreA_di" bpmnElement="StoreA">
+        <dc:Bounds x="445" y="875" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="390" y="929" width="160" height="30" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="StoreB_di" bpmnElement="StoreB">
+        <dc:Bounds x="1660" y="1085" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1605" y="1139" width="160" height="30" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Platform_di" bpmnElement="Note_Platform">
+        <dc:Bounds x="200" y="465" width="260" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Silence_di" bpmnElement="Note_Silence">
+        <dc:Bounds x="815" y="500" width="150" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="273" y="190" />
+        <di:waypoint x="422" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="678" y="190" />
+        <di:waypoint x="730" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_di" bpmnElement="Flow_03">
+        <di:waypoint x="850" y="190" />
+        <di:waypoint x="902" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_di" bpmnElement="Flow_04">
+        <di:waypoint x="1008" y="190" />
+        <di:waypoint x="1070" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="1190" y="190" />
+        <di:waypoint x="1252" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="2103" y="190" />
+        <di:waypoint x="2182" y="190" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="273" y="675" />
+        <di:waypoint x="310" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08_di" bpmnElement="Flow_08">
+        <di:waypoint x="450" y="675" />
+        <di:waypoint x="495" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_09_di" bpmnElement="Flow_09">
+        <di:waypoint x="635" y="675" />
+        <di:waypoint x="675" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="808" y="805" />
+        <di:waypoint x="880" y="805" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1020" y="805" />
+        <di:waypoint x="1052" y="805" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="878" y="675" />
+        <di:waypoint x="930" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1050" y="675" />
+        <di:waypoint x="1095" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1258" y="545" />
+        <di:waypoint x="1330" y="545" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1470" y="545" />
+        <di:waypoint x="1512" y="545" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1258" y="675" />
+        <di:waypoint x="1330" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1470" y="675" />
+        <di:waypoint x="1515" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="1655" y="675" />
+        <di:waypoint x="1712" y="675" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="878" y="935" />
+        <di:waypoint x="1335" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="1385" y="935" />
+        <di:waypoint x="1430" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="1570" y="935" />
+        <di:waypoint x="1615" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="1755" y="935" />
+        <di:waypoint x="1800" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="1985" y="935" />
+        <di:waypoint x="2025" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="2145" y="935" />
+        <di:waypoint x="2182" y="935" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="700" y="700" />
+        <di:waypoint x="700" y="805" />
+        <di:waypoint x="772" y="805" />
+        <bpmndi:BPMNLabel><dc:Bounds x="706" y="774" width="62" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="725" y="675" />
+        <di:waypoint x="842" y="675" />
+        <bpmndi:BPMNLabel><dc:Bounds x="731" y="678" width="56" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
+        <di:waypoint x="700" y="700" />
+        <di:waypoint x="700" y="935" />
+        <di:waypoint x="842" y="935" />
+        <bpmndi:BPMNLabel><dc:Bounds x="706" y="938" width="87" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
+        <di:waypoint x="1120" y="650" />
+        <di:waypoint x="1120" y="545" />
+        <di:waypoint x="1222" y="545" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1126" y="514" width="62" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29">
+        <di:waypoint x="1145" y="675" />
+        <di:waypoint x="1222" y="675" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1151" y="678" width="56" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30">
+        <di:waypoint x="1120" y="700" />
+        <di:waypoint x="1120" y="805" />
+        <di:waypoint x="1222" y="805" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1126" y="808" width="87" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_31_di" bpmnElement="Flow_31">
+        <di:waypoint x="1258" y="805" />
+        <di:waypoint x="1360" y="805" />
+        <di:waypoint x="1360" y="910" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32">
+        <di:waypoint x="1825" y="960" />
+        <di:waypoint x="1825" y="1065" />
+        <di:waypoint x="1890" y="1065" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1831" y="964" width="24" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_33_di" bpmnElement="Flow_33">
+        <di:waypoint x="1850" y="935" />
+        <di:waypoint x="1935" y="935" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1856" y="938" width="18" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_34_di" bpmnElement="Flow_34">
+        <di:waypoint x="1960" y="1020" />
+        <di:waypoint x="1960" y="960" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_35_di" bpmnElement="Message_Flow_35">
+        <di:waypoint x="790" y="235" />
+        <di:waypoint x="790" y="787" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_36_di" bpmnElement="Message_Flow_36">
+        <di:waypoint x="830" y="235" />
+        <di:waypoint x="830" y="375" />
+        <di:waypoint x="1240" y="375" />
+        <di:waypoint x="1240" y="527" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_37_di" bpmnElement="Message_Flow_37">
+        <di:waypoint x="990" y="630" />
+        <di:waypoint x="990" y="208" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_38_di" bpmnElement="Message_Flow_38">
+        <di:waypoint x="860" y="1350" />
+        <di:waypoint x="860" y="953" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_39_di" bpmnElement="Message_Flow_39">
+        <di:waypoint x="1240" y="1350" />
+        <di:waypoint x="1240" y="823" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_40_di" bpmnElement="Message_Flow_40">
+        <di:waypoint x="2085" y="890" />
+        <di:waypoint x="2085" y="208" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_01_di" bpmnElement="DataAssociation_01">
+        <di:waypoint x="380" y="720" />
+        <di:waypoint x="380" y="845" />
+        <di:waypoint x="470" y="845" />
+        <di:waypoint x="470" y="875" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_02_di" bpmnElement="DataAssociation_02">
+        <di:waypoint x="565" y="720" />
+        <di:waypoint x="565" y="845" />
+        <di:waypoint x="470" y="845" />
+        <di:waypoint x="470" y="875" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_03_di" bpmnElement="DataAssociation_03">
+        <di:waypoint x="1592" y="720" />
+        <di:waypoint x="1592" y="1030" />
+        <di:waypoint x="1685" y="1030" />
+        <di:waypoint x="1685" y="1085" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_04_di" bpmnElement="DataAssociation_04">
+        <di:waypoint x="1685" y="980" />
+        <di:waypoint x="1685" y="1030" />
+        <di:waypoint x="1685" y="1030" />
+        <di:waypoint x="1685" y="1085" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Platform_di" bpmnElement="Association_Note_Platform">
+        <di:waypoint x="330" y="450" />
+        <di:waypoint x="330" y="465" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Silence_di" bpmnElement="Association_Note_Silence">
+        <di:waypoint x="873" y="657" />
+        <di:waypoint x="873" y="545" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

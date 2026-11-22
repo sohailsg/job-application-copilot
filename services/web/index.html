@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Application Copilot</title>
+<link rel="stylesheet" href="/app/style.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="#/jobs">Job Application Copilot</a>
+  <nav id="nav" hidden aria-label="Main">
+    <a href="#/jobs" data-nav="jobs">Jobs</a>
+    <a href="#/check" data-nav="check">Check a job</a>
+    <a href="#/applications" data-nav="applications">Applications</a>
+    <a href="#/profile" data-nav="profile">Profile</a>
+    <a href="#/learning" data-nav="learning">Learning</a>
+    <a href="#/settings" data-nav="settings">Settings</a>
+    <button id="updates" type="button" class="link" aria-haspopup="true">Updates <span id="updates-count" class="count" hidden></span></button>
+    <button id="signout" type="button" class="link">Sign out</button>
+  </nav>
+</header>
+<div id="updates-panel" class="panel" hidden role="region" aria-label="Updates"></div>
+<main>
+  <p id="banner" role="status" hidden></p>
+  <div id="view"></div>
+</main>
+<footer><span class="status-dot"></span>Runs locally · nothing leaves this computer</footer>
+<script src="/app/app.js" defer></script>
+</body>
+</html>

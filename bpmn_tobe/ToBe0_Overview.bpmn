@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_ToBe0" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.52.0">
+  <bpmn:collaboration id="Collaboration_ToBe0">
+    <bpmn:participant id="Participant_JobSeeker" name="Job Seeker" processRef="Process_JobSeeker" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_JobSeeker" isExecutable="false">
+    <bpmn:startEvent id="Start_Found" name="Found a job I want to consider">
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Join_Start" name="">
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:subProcess id="Sub_Profile" name="1. Set up profile and check job fit">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_03</bpmn:outgoing>
+      <bpmn:startEvent id="Sub_Profile_S" name="Job found"><bpmn:outgoing>Sub_Profile_F1</bpmn:outgoing></bpmn:startEvent>
+      <bpmn:userTask id="Sub_Profile_T" name="Set up profile and check job fit"><bpmn:incoming>Sub_Profile_F1</bpmn:incoming><bpmn:outgoing>Sub_Profile_F2</bpmn:outgoing></bpmn:userTask>
+      <bpmn:endEvent id="Sub_Profile_E" name="Job accepted"><bpmn:incoming>Sub_Profile_F2</bpmn:incoming></bpmn:endEvent>
+      <bpmn:sequenceFlow id="Sub_Profile_F1" sourceRef="Sub_Profile_S" targetRef="Sub_Profile_T" />
+      <bpmn:sequenceFlow id="Sub_Profile_F2" sourceRef="Sub_Profile_T" targetRef="Sub_Profile_E" />
+    </bpmn:subProcess>
+    <bpmn:subProcess id="Sub_Resume" name="2. Tailor and approve resume">
+      <bpmn:incoming>Flow_03</bpmn:incoming>
+      <bpmn:outgoing>Flow_04</bpmn:outgoing>
+      <bpmn:startEvent id="Sub_Resume_S" name="Job accepted"><bpmn:outgoing>Sub_Resume_F1</bpmn:outgoing></bpmn:startEvent>
+      <bpmn:userTask id="Sub_Resume_T" name="Tailor and approve resume"><bpmn:incoming>Sub_Resume_F1</bpmn:incoming><bpmn:outgoing>Sub_Resume_F2</bpmn:outgoing></bpmn:userTask>
+      <bpmn:endEvent id="Sub_Resume_E" name="Resume ready"><bpmn:incoming>Sub_Resume_F2</bpmn:incoming></bpmn:endEvent>
+      <bpmn:sequenceFlow id="Sub_Resume_F1" sourceRef="Sub_Resume_S" targetRef="Sub_Resume_T" />
+      <bpmn:sequenceFlow id="Sub_Resume_F2" sourceRef="Sub_Resume_T" targetRef="Sub_Resume_E" />
+    </bpmn:subProcess>
+    <bpmn:subProcess id="Sub_Apply" name="3. Apply and track">
+      <bpmn:incoming>Flow_04</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+      <bpmn:startEvent id="Sub_Apply_S" name="Resume ready"><bpmn:outgoing>Sub_Apply_F1</bpmn:outgoing></bpmn:startEvent>
+      <bpmn:userTask id="Sub_Apply_T" name="Apply and track"><bpmn:incoming>Sub_Apply_F1</bpmn:incoming><bpmn:outgoing>Sub_Apply_F2</bpmn:outgoing></bpmn:userTask>
+      <bpmn:endEvent id="Sub_Apply_E" name="Outcome recorded"><bpmn:incoming>Sub_Apply_F2</bpmn:incoming></bpmn:endEvent>
+      <bpmn:sequenceFlow id="Sub_Apply_F1" sourceRef="Sub_Apply_S" targetRef="Sub_Apply_T" />
+      <bpmn:sequenceFlow id="Sub_Apply_F2" sourceRef="Sub_Apply_T" targetRef="Sub_Apply_E" />
+    </bpmn:subProcess>
+    <bpmn:exclusiveGateway id="Gw_More" name="Another job to consider?">
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_Finished" name="Job search session finished">
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="Start_Found" targetRef="Join_Start" />
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="Join_Start" targetRef="Sub_Profile" />
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="Sub_Profile" targetRef="Sub_Resume" />
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="Sub_Resume" targetRef="Sub_Apply" />
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="Sub_Apply" targetRef="Gw_More" />
+    <bpmn:sequenceFlow id="Flow_06" name="Yes" sourceRef="Gw_More" targetRef="Join_Start" />
+    <bpmn:sequenceFlow id="Flow_07" name="No" sourceRef="Gw_More" targetRef="End_Finished" />
+    <bpmn:textAnnotation id="Note_Learn"><bpmn:text>Platform learns from every cycle, so each application is faster than the last</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_R1"><bpmn:text>Replaces about 5 min of reading per listing</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_R2"><bpmn:text>Replaces 2-4 manual rework loops</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_R3"><bpmn:text>Replaces 8-12 min of manual form re-entry and no-reply guesswork after 14-21 days</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Learn" associationDirection="None" sourceRef="Flow_06" targetRef="Note_Learn" />
+    <bpmn:association id="Association_Note_R1" associationDirection="None" sourceRef="Sub_Profile" targetRef="Note_R1" />
+    <bpmn:association id="Association_Note_R2" associationDirection="None" sourceRef="Sub_Resume" targetRef="Note_R2" />
+    <bpmn:association id="Association_Note_R3" associationDirection="None" sourceRef="Sub_Apply" targetRef="Note_R3" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_ToBe0">
+      <bpmndi:BPMNShape id="Participant_JobSeeker_di" bpmnElement="Participant_JobSeeker" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="1160" height="380" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Start_Found_di" bpmnElement="Start_Found">
+        <dc:Bounds x="222" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="185" y="261" width="110" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Join_Start_di" bpmnElement="Join_Start" isMarkerVisible="true">
+        <dc:Bounds x="335" y="215" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Profile_di" bpmnElement="Sub_Profile" isExpanded="false">
+        <dc:Bounds x="440" y="195" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Resume_di" bpmnElement="Sub_Resume" isExpanded="false">
+        <dc:Bounds x="640" y="195" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Apply_di" bpmnElement="Sub_Apply" isExpanded="false">
+        <dc:Bounds x="840" y="195" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_More_di" bpmnElement="Gw_More" isMarkerVisible="true">
+        <dc:Bounds x="1025" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="995" y="268" width="110" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Finished_di" bpmnElement="End_Finished">
+        <dc:Bounds x="1172" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1140" y="261" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Learn_di" bpmnElement="Note_Learn">
+        <dc:Bounds x="560" y="50" width="300" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_R1_di" bpmnElement="Note_R1">
+        <dc:Bounds x="430" y="330" width="180" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_R2_di" bpmnElement="Note_R2">
+        <dc:Bounds x="630" y="330" width="180" height="45" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_R3_di" bpmnElement="Note_R3">
+        <dc:Bounds x="830" y="330" width="200" height="62" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="258" y="240" />
+        <di:waypoint x="335" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="385" y="240" />
+        <di:waypoint x="440" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_di" bpmnElement="Flow_03">
+        <di:waypoint x="560" y="240" />
+        <di:waypoint x="640" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_di" bpmnElement="Flow_04">
+        <di:waypoint x="760" y="240" />
+        <di:waypoint x="840" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="960" y="240" />
+        <di:waypoint x="1025" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="1050" y="215" />
+        <di:waypoint x="1050" y="120" />
+        <di:waypoint x="360" y="120" />
+        <di:waypoint x="360" y="215" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1056" y="182" width="24" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="1075" y="240" />
+        <di:waypoint x="1172" y="240" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1081" y="209" width="18" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Learn_di" bpmnElement="Association_Note_Learn">
+        <di:waypoint x="710" y="120" />
+        <di:waypoint x="710" y="95" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_R1_di" bpmnElement="Association_Note_R1">
+        <di:waypoint x="520" y="285" />
+        <di:waypoint x="520" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_R2_di" bpmnElement="Association_Note_R2">
+        <di:waypoint x="720" y="285" />
+        <di:waypoint x="720" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_R3_di" bpmnElement="Association_Note_R3">
+        <di:waypoint x="930" y="285" />
+        <di:waypoint x="930" y="330" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Sub_Profile">
+    <bpmndi:BPMNPlane id="BPMNPlane_Sub_Profile" bpmnElement="Sub_Profile">
+      <bpmndi:BPMNShape id="Sub_Profile_S_di" bpmnElement="Sub_Profile_S"><dc:Bounds x="200" y="162" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="175" y="205" width="86" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Profile_T_di" bpmnElement="Sub_Profile_T"><dc:Bounds x="290" y="140" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Profile_E_di" bpmnElement="Sub_Profile_E"><dc:Bounds x="462" y="162" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="440" y="205" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Sub_Profile_F1_di" bpmnElement="Sub_Profile_F1"><di:waypoint x="236" y="180" /><di:waypoint x="290" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Sub_Profile_F2_di" bpmnElement="Sub_Profile_F2"><di:waypoint x="410" y="180" /><di:waypoint x="462" y="180" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Sub_Resume">
+    <bpmndi:BPMNPlane id="BPMNPlane_Sub_Resume" bpmnElement="Sub_Resume">
+      <bpmndi:BPMNShape id="Sub_Resume_S_di" bpmnElement="Sub_Resume_S"><dc:Bounds x="200" y="162" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="175" y="205" width="86" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Resume_T_di" bpmnElement="Sub_Resume_T"><dc:Bounds x="290" y="140" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Resume_E_di" bpmnElement="Sub_Resume_E"><dc:Bounds x="462" y="162" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="440" y="205" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Sub_Resume_F1_di" bpmnElement="Sub_Resume_F1"><di:waypoint x="236" y="180" /><di:waypoint x="290" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Sub_Resume_F2_di" bpmnElement="Sub_Resume_F2"><di:waypoint x="410" y="180" /><di:waypoint x="462" y="180" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Sub_Apply">
+    <bpmndi:BPMNPlane id="BPMNPlane_Sub_Apply" bpmnElement="Sub_Apply">
+      <bpmndi:BPMNShape id="Sub_Apply_S_di" bpmnElement="Sub_Apply_S"><dc:Bounds x="200" y="162" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="175" y="205" width="86" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Apply_T_di" bpmnElement="Sub_Apply_T"><dc:Bounds x="290" y="140" width="120" height="80" /></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Sub_Apply_E_di" bpmnElement="Sub_Apply_E"><dc:Bounds x="462" y="162" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="440" y="205" width="80" height="27" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Sub_Apply_F1_di" bpmnElement="Sub_Apply_F1"><di:waypoint x="236" y="180" /><di:waypoint x="290" y="180" /></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Sub_Apply_F2_di" bpmnElement="Sub_Apply_F2"><di:waypoint x="410" y="180" /><di:waypoint x="462" y="180" /></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

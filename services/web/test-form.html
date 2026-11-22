@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Acme Retail: Apply for Data Analyst (local test form)</title></head>
+<body>
+<h1>Apply: Data Analyst at Acme Retail</h1>
+<p>A local page for trying the extension. Open it from http://localhost:8000/app/test-form.html and press the toolbar button.</p>
+<form id="f">
+  <label>Full name * <input name="name"></label><br>
+  <label>Email address <input name="email" type="email"></label><br>
+  <label>Mobile number <input name="phone" type="tel"></label><br>
+  <label>Notice period <input name="notice"></label><br>
+  <label>Password <input name="pw" type="password"></label><br>
+  <label>Enter the OTP <input name="otp"></label><br>
+  <label>Describe a project where you used data pipelines <textarea name="q" rows="4"></textarea></label><br>
+  <button type="submit">Submit application</button>
+</form>
+<p id="done" hidden>Submitted (this test page sends nothing anywhere).</p>
+<script src="/app/test-form.js"></script>
+</body></html>

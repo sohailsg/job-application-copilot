@@ -1,0 +1,52 @@
+{
+  "id": "wf12errorhandler",
+  "name": "WF-12 error-handler",
+  "active": false,
+  "nodes": [
+    {
+      "id": "b1a1c0de-0000-4000-8000-000000000001",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "id": "b1a1c0de-0000-4000-8000-000000000002",
+      "name": "Build signed reference",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0],
+      "parameters": {
+        "jsCode": "// References only: workflow name, execution id, failing node and the error message. Never the payload.\nconst crypto = require('crypto');\nconst fs = require('fs');\nconst secret = fs.readFileSync('/run/secrets/hmac_secret', 'utf8').trim();\nconst e = $input.first().json;\nconst wf = (e.workflow && e.workflow.name) || 'unknown';\nconst ex = e.execution || {};\nconst ref = {\n  source: 'n8n',\n  task_ref: (wf + ':' + (ex.id || '') + ':' + (ex.lastNodeExecuted || '')).slice(0, 300),\n  error_code: 'workflow_error',\n  error_message: String((ex.error && ex.error.message) || '').slice(0, 500),\n};\nconst body = JSON.stringify(ref);\nconst signature = 'sha256=' + crypto.createHmac('sha256', secret).update(body).digest('hex');\nreturn [{ json: { body, signature } }];"
+      }
+    },
+    {
+      "id": "b1a1c0de-0000-4000-8000-000000000003",
+      "name": "Write dead-letter row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "http://copilot-api:8000/v1/internal/dead-letters",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [ { "name": "X-Signature", "value": "={{ $json.signature }}" } ] },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": { "timeout": 10000 }
+      }
+    }
+  ],
+  "connections": {
+    "On workflow error": { "main": [[{ "node": "Build signed reference", "type": "main", "index": 0 }]] },
+    "Build signed reference": { "main": [[{ "node": "Write dead-letter row", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "saveDataSuccessExecution": "none" },
+  "pinData": {}
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "bpmnlint:recommended",
+  "rules": {
+    "single-blank-start-event": "off"
+  }
+}

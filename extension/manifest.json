@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Job Application Copilot",
+  "version": "1.0.0",
+  "description": "Reads the labels of an application form, shows suggested answers from your own profile and fills them when you press Fill. You always submit the form yourself.",
+  "permissions": ["activeTab", "scripting", "sidePanel", "storage"],
+  "host_permissions": ["http://localhost:8000/*"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "panel.html" },
+  "action": { "default_title": "Open Job Application Copilot" },
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

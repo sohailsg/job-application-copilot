@@ -1,0 +1,350 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_ToBe3a" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.52.0">
+  <bpmn:message id="Message_JS_CatchForm" name="Receive filled form and suggestions" />
+  <bpmn:message id="Message_JS_CatchCheck" name="Receive submission check" />
+  <bpmn:message id="Message_AI_Form" name="Application form detected" />
+  <bpmn:message id="Message_AI_Confirmed" name="Submission confirmed" />
+  <bpmn:dataStore id="DataStore_Store" name="Candidate Profile and Learning Store" />
+  <bpmn:collaboration id="Collaboration_ToBe3a">
+    <bpmn:participant id="Participant_Portal" name="Company Portal / ATS" />
+    <bpmn:participant id="Participant_JobSeeker" name="Job Seeker" processRef="Process_JobSeeker" />
+    <bpmn:participant id="Participant_AIPlatform" name="AI Platform" processRef="Process_AIPlatform" />
+    <bpmn:messageFlow id="Message_Flow_19" sourceRef="JS_SendAsk" targetRef="AI_Form" />
+    <bpmn:messageFlow id="Message_Flow_20" sourceRef="AI_SendForm" targetRef="JS_CatchForm" />
+    <bpmn:messageFlow id="Message_Flow_21" sourceRef="JS_SendSubmit" targetRef="Participant_Portal" />
+    <bpmn:messageFlow id="Message_Flow_22" sourceRef="AI_SendCheck" targetRef="JS_CatchCheck" />
+    <bpmn:messageFlow id="Message_Flow_23" sourceRef="JS_SendConfirm" targetRef="AI_Confirmed" />
+    <bpmn:textAnnotation id="Note_Platform"><bpmn:text>Built with open-source or free-tier tools only</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Platform" associationDirection="None" sourceRef="Participant_AIPlatform" targetRef="Note_Platform" />
+  </bpmn:collaboration>
+  <bpmn:process id="Process_JobSeeker" isExecutable="false">
+    <bpmn:startEvent id="JS_Start" name="Resume ready (from Process 2)">
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="JS_Open" name="Open application page">
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="JS_Open_Gw" name="Job still open?">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="JS_EndClosed" name="Job closed (return to Process 1)">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="JS_Login" name="Log in or create account and verify OTP (manual: portal security)">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_03</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="JS_SendAsk" name="Ask extension to read the form">
+      <bpmn:incoming>Flow_03</bpmn:incoming>
+      <bpmn:outgoing>Flow_04</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="JS_CatchForm" name="Receive filled form and suggestions">
+      <bpmn:incoming>Flow_04</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_JS_CatchForm" messageRef="Message_JS_CatchForm" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sendTask id="JS_SendSubmit" name="Review, edit and submit application">
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:intermediateCatchEvent id="JS_CatchCheck" name="Receive submission check">
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_JS_CatchCheck" messageRef="Message_JS_CatchCheck" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="JS_Confirm" name="Confirm submitted">
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+      <bpmn:outgoing>Flow_08</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sendTask id="JS_SendConfirm" name="Confirm submission">
+      <bpmn:incoming>Flow_08</bpmn:incoming>
+      <bpmn:outgoing>Flow_09</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="JS_EndSubmitted" name="Application submitted (hand-off to Process 3b)">
+      <bpmn:incoming>Flow_09</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="JS_Start" targetRef="JS_Open" />
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="JS_Open" targetRef="JS_Open_Gw" />
+    <bpmn:sequenceFlow id="Flow_03" sourceRef="JS_Login" targetRef="JS_SendAsk" />
+    <bpmn:sequenceFlow id="Flow_04" sourceRef="JS_SendAsk" targetRef="JS_CatchForm" />
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="JS_CatchForm" targetRef="JS_SendSubmit" />
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="JS_SendSubmit" targetRef="JS_CatchCheck" />
+    <bpmn:sequenceFlow id="Flow_07" sourceRef="JS_CatchCheck" targetRef="JS_Confirm" />
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="JS_Confirm" targetRef="JS_SendConfirm" />
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="JS_SendConfirm" targetRef="JS_EndSubmitted" />
+    <bpmn:sequenceFlow id="Flow_10" name="No" sourceRef="JS_Open_Gw" targetRef="JS_EndClosed" />
+    <bpmn:sequenceFlow id="Flow_11" name="Yes" sourceRef="JS_Open_Gw" targetRef="JS_Login" />
+    <bpmn:textAnnotation id="Note_Login"><bpmn:text>Not automated: portal security</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Login" associationDirection="None" sourceRef="JS_Login" targetRef="Note_Login" />
+  </bpmn:process>
+  <bpmn:process id="Process_AIPlatform" isExecutable="false">
+    <bpmn:startEvent id="AI_Form" name="Application form detected">
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_Form" messageRef="Message_AI_Form" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="AI_Classify" name="Classify form fields and fill repeated details from profile">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:dataInputAssociation id="DataAssociation_01"><bpmn:sourceRef>Store</bpmn:sourceRef></bpmn:dataInputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="AI_DraftAns" name="Draft answers to extra questions (project overview, video script, notes) from profile and job">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="AI_SendForm" name="Return filled form and suggested answers">
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:serviceTask id="AI_Detect" name="Detect form submission">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sendTask id="AI_SendCheck" name="Ask: did you submit?">
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:endEvent id="AI_EndForm" name="Submission check sent">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:startEvent id="AI_Confirmed" name="Submission confirmed">
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MsgDef_AI_Confirmed" messageRef="Message_AI_Confirmed" />
+    </bpmn:startEvent>
+    <bpmn:endEvent id="AI_EndConfirmed" name="Submission confirmed (hand-off to Process 3b)">
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:dataStoreReference id="Store" name="Candidate Profile and Learning Store" dataStoreRef="DataStore_Store" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="AI_Form" targetRef="AI_Classify" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="AI_Classify" targetRef="AI_DraftAns" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="AI_DraftAns" targetRef="AI_SendForm" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="AI_SendForm" targetRef="AI_Detect" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="AI_Detect" targetRef="AI_SendCheck" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="AI_SendCheck" targetRef="AI_EndForm" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="AI_Confirmed" targetRef="AI_EndConfirmed" />
+    <bpmn:textAnnotation id="Note_Form"><bpmn:text>Replaces 8-12 min of manual form re-entry</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="Note_Detect"><bpmn:text>Waits until the extension sees the submit click</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Association_Note_Form" associationDirection="None" sourceRef="AI_Classify" targetRef="Note_Form" />
+    <bpmn:association id="Association_Note_Detect" associationDirection="None" sourceRef="AI_Detect" targetRef="Note_Detect" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_ToBe3a">
+      <bpmndi:BPMNShape id="Participant_Portal_di" bpmnElement="Participant_Portal" isHorizontal="true">
+        <dc:Bounds x="160" y="40" width="2080" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_JobSeeker_di" bpmnElement="Participant_JobSeeker" isHorizontal="true">
+        <dc:Bounds x="160" y="250" width="2080" height="300" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_AIPlatform_di" bpmnElement="Participant_AIPlatform" isHorizontal="true">
+        <dc:Bounds x="160" y="700" width="2080" height="360" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Start_di" bpmnElement="JS_Start">
+        <dc:Bounds x="222" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="190" y="461" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Open_di" bpmnElement="JS_Open">
+        <dc:Bounds x="310" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Open_Gw_di" bpmnElement="JS_Open_Gw" isMarkerVisible="true">
+        <dc:Bounds x="475" y="415" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="468" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndClosed_di" bpmnElement="JS_EndClosed">
+        <dc:Bounds x="482" y="302" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="440" y="270" width="120" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Login_di" bpmnElement="JS_Login">
+        <dc:Bounds x="600" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_SendAsk_di" bpmnElement="JS_SendAsk">
+        <dc:Bounds x="760" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_CatchForm_di" bpmnElement="JS_CatchForm">
+        <dc:Bounds x="1312" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1285" y="377" width="90" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_SendSubmit_di" bpmnElement="JS_SendSubmit">
+        <dc:Bounds x="1420" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_CatchCheck_di" bpmnElement="JS_CatchCheck">
+        <dc:Bounds x="1672" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1645" y="390" width="90" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_Confirm_di" bpmnElement="JS_Confirm">
+        <dc:Bounds x="1780" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_SendConfirm_di" bpmnElement="JS_SendConfirm">
+        <dc:Bounds x="1950" y="395" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="JS_EndSubmitted_di" bpmnElement="JS_EndSubmitted">
+        <dc:Bounds x="2122" y="422" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2075" y="461" width="130" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Form_di" bpmnElement="AI_Form">
+        <dc:Bounds x="802" y="822" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="770" y="861" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Classify_di" bpmnElement="AI_Classify">
+        <dc:Bounds x="900" y="795" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_DraftAns_di" bpmnElement="AI_DraftAns">
+        <dc:Bounds x="1085" y="795" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_SendForm_di" bpmnElement="AI_SendForm">
+        <dc:Bounds x="1270" y="795" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Detect_di" bpmnElement="AI_Detect">
+        <dc:Bounds x="1445" y="795" width="140" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_SendCheck_di" bpmnElement="AI_SendCheck">
+        <dc:Bounds x="1630" y="795" width="120" height="90" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndForm_di" bpmnElement="AI_EndForm">
+        <dc:Bounds x="1782" y="822" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1750" y="861" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_Confirmed_di" bpmnElement="AI_Confirmed">
+        <dc:Bounds x="1992" y="822" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1960" y="861" width="100" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AI_EndConfirmed_di" bpmnElement="AI_EndConfirmed">
+        <dc:Bounds x="2122" y="822" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2075" y="861" width="130" height="42" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Store_di" bpmnElement="Store">
+        <dc:Bounds x="1035" y="960" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="980" y="1014" width="160" height="30" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Platform_di" bpmnElement="Note_Platform">
+        <dc:Bounds x="200" y="715" width="260" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Form_di" bpmnElement="Note_Form">
+        <dc:Bounds x="900" y="715" width="220" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Detect_di" bpmnElement="Note_Detect">
+        <dc:Bounds x="1440" y="715" width="200" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Note_Login_di" bpmnElement="Note_Login">
+        <dc:Bounds x="590" y="310" width="180" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="258" y="440" />
+        <di:waypoint x="310" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="430" y="440" />
+        <di:waypoint x="475" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_di" bpmnElement="Flow_03">
+        <di:waypoint x="720" y="440" />
+        <di:waypoint x="760" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_di" bpmnElement="Flow_04">
+        <di:waypoint x="880" y="440" />
+        <di:waypoint x="1312" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="1348" y="440" />
+        <di:waypoint x="1420" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="1540" y="440" />
+        <di:waypoint x="1672" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="1708" y="440" />
+        <di:waypoint x="1780" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08_di" bpmnElement="Flow_08">
+        <di:waypoint x="1900" y="440" />
+        <di:waypoint x="1950" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_09_di" bpmnElement="Flow_09">
+        <di:waypoint x="2070" y="440" />
+        <di:waypoint x="2122" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="500" y="415" />
+        <di:waypoint x="500" y="338" />
+        <bpmndi:BPMNLabel><dc:Bounds x="506" y="382" width="18" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="525" y="440" />
+        <di:waypoint x="600" y="440" />
+        <bpmndi:BPMNLabel><dc:Bounds x="531" y="409" width="24" height="29" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="838" y="840" />
+        <di:waypoint x="900" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1040" y="840" />
+        <di:waypoint x="1085" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1225" y="840" />
+        <di:waypoint x="1270" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1390" y="840" />
+        <di:waypoint x="1445" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1585" y="840" />
+        <di:waypoint x="1630" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1750" y="840" />
+        <di:waypoint x="1782" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="2028" y="840" />
+        <di:waypoint x="2122" y="840" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_19_di" bpmnElement="Message_Flow_19">
+        <di:waypoint x="820" y="485" />
+        <di:waypoint x="820" y="822" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_20_di" bpmnElement="Message_Flow_20">
+        <di:waypoint x="1330" y="795" />
+        <di:waypoint x="1330" y="458" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_21_di" bpmnElement="Message_Flow_21">
+        <di:waypoint x="1480" y="395" />
+        <di:waypoint x="1480" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_22_di" bpmnElement="Message_Flow_22">
+        <di:waypoint x="1690" y="795" />
+        <di:waypoint x="1690" y="458" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Message_Flow_23_di" bpmnElement="Message_Flow_23">
+        <di:waypoint x="2010" y="485" />
+        <di:waypoint x="2010" y="822" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DataAssociation_01_di" bpmnElement="DataAssociation_01">
+        <di:waypoint x="1060" y="960" />
+        <di:waypoint x="1060" y="935" />
+        <di:waypoint x="970" y="935" />
+        <di:waypoint x="970" y="885" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Platform_di" bpmnElement="Association_Note_Platform">
+        <di:waypoint x="330" y="700" />
+        <di:waypoint x="330" y="715" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Form_di" bpmnElement="Association_Note_Form">
+        <di:waypoint x="1010" y="795" />
+        <di:waypoint x="1010" y="751" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Detect_di" bpmnElement="Association_Note_Detect">
+        <di:waypoint x="1540" y="795" />
+        <di:waypoint x="1540" y="751" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Association_Note_Login_di" bpmnElement="Association_Note_Login">
+        <di:waypoint x="680" y="395" />
+        <di:waypoint x="680" y="346" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

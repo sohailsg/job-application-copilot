@@ -1,0 +1,14 @@
+# CPU-only inference override for hosts without an NVIDIA GPU (TDD section 4.2).
+services:
+  ollama:
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      NVIDIA_VISIBLE_DEVICES: void
+    deploy:
+      resources:
+        limits:
+          cpus: "6.0"
+          memory: 8g
+        reservations:
+          devices: !reset []

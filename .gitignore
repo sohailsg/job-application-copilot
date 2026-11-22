@@ -1,0 +1,14 @@
+# secrets and local configuration: never commit
+.env
+.env.local
+secrets/*
+!secrets/.gitkeep
+notes/
+# generated
+build/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+services/web/dist/
+*.part

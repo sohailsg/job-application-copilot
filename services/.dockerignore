@@ -1,0 +1,8 @@
+web/node_modules
+web/dist
+web/src
+web/package.json
+web/package-lock.json
+web/tsconfig.json
+web/vite.config.ts
+**/__pycache__
