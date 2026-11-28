@@ -55,7 +55,8 @@ def unsupported(statement: str, source: str, allowed: set[str] | frozenset = fro
 
 
 # -- ATS score ------------------------------------------------------------------------------------------------
-STANDARD_HEADINGS = ("Summary", "Experience", "Projects", "Skills", "Education")
+STANDARD_HEADINGS = ("Summary", "Experience", "Projects", "Skills", "Education", "Skill Highlights",
+                     "Certifications", "Achievements", "Activities", "Additional")
 
 
 def resume_text(blocks: dict) -> str:

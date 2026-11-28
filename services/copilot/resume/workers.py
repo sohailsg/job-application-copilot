@@ -32,7 +32,11 @@ from ..worker.runner import Job, handler
 
 MAX_LINES, SHORT_LINES = 10, 7
 MIN_RELEVANCE = 0.45
-SECTION_HEADING = {"experience": "Experience", "project": "Projects", "education": "Education"}
+SECTION_HEADING = {"experience": "Experience", "project": "Projects", "education": "Education",
+                   "skill_use": "Skill Highlights", "achievement": "Achievements",
+                   "certification": "Certifications", "activity": "Activities", "other": "Additional"}
+AS_WRITTEN = ("education", "achievement", "certification", "activity", "other")  # never sent for rewording
+SIDE_LINES = 2  # per section for achievements, certifications, activities and other: they have their own space
 
 
 async def _row(conn, resume_id: str):
@@ -167,9 +171,13 @@ async def map_profile(job: Job, conn) -> dict:
         return (-(1 if line["item_id"] in evidence else 0), -ranking.get(line["item_id"], 0), line["item_id"])
 
     limit = SHORT_LINES if "short" in _feedback(meta) else MAX_LINES
-    body = [l for l in profile["lines"] if l["section"] != "education"]
+    body = [l for l in profile["lines"] if l["section"] not in AS_WRITTEN]
     chosen = [l for l in sorted(body, key=key) if ranking.get(l["item_id"], 0) >= MIN_RELEVANCE
               or l["item_id"] in evidence][:limit]
+    for section in ("achievement", "certification", "activity", "other"):
+        side = sorted((l for l in profile["lines"] if l["section"] == section), key=key)
+        chosen += [l for l in side if ranking.get(l["item_id"], 0) >= MIN_RELEVANCE or l["item_id"] in evidence
+                   or section in ("achievement", "certification")][:SIDE_LINES]
     chosen += [l for l in profile["lines"] if l["section"] == "education"]
     for l in chosen:
         l["relevance"] = ranking.get(l["item_id"], 0)
@@ -186,11 +194,16 @@ def build_blocks(mapping: dict, drafted: dict, summary: str, contact: dict, feed
     groups: dict[tuple[str, str], list] = {}
     for line in mapping["lines"]:
         d = drafted.get(line["item_id"], {})
-        bullet = {"text": d.get("text", line["text"]), "original": line["text"], "sources": [line["item_id"]],
+        shown, original, title = d.get("text", line["text"]), line["text"], line["title"]
+        if line["section"] == "skill_use":  # the entry is already headed by the skill name
+            shown, original = shown.removeprefix(f"{title}: "), original.removeprefix(f"{title}: ")
+        if title == SECTION_HEADING[line["section"]]:
+            title = ""  # no sub-heading that only repeats the section heading
+        bullet = {"text": shown, "original": original, "sources": [line["item_id"]],
                   "status": d.get("status", "original"), "extra": line.get("extra", False)}
-        groups.setdefault((line["section"], line["title"]), []).append(bullet)
-    order = ["project", "experience", "education"] if "project" in feedback and "first" in feedback \
-        else ["experience", "project", "education"]
+        groups.setdefault((line["section"], title), []).append(bullet)
+    head = ["project", "experience"] if "project" in feedback and "first" in feedback else ["experience", "project"]
+    order = head + ["skill_use", "education", "certification", "achievement", "activity", "other"]
     sections = []
     for section in order:
         entries = [{"title": title, "bullets": bullets} for (s, title), bullets in groups.items() if s == section]
@@ -216,7 +229,10 @@ def ground_draft(result: dict, numbered: dict[int, dict], profile: dict) -> tupl
         if line is None:
             continue
         new = " ".join(entry["text"].split())
+        new = new.removeprefix(f"[{line['title']}]").strip() or line["text"]  # the model may echo the list label
         bad = rr.unsupported(new, f"{line['title']} {line['text']}")
+        if not bad and rr.numbers(line["text"]) - rr.numbers(new):
+            new = line["text"]  # a rewrite that loses a figure is worse than the user's own line
         if bad:
             removed.append({"text": new, "item_id": line["item_id"],
                             "reason": "not in your profile line: " + ", ".join(bad[:4])})
@@ -249,11 +265,11 @@ async def draft_resume(job: Job, conn) -> dict:
 
     fit = await job_facts(conn, job.variables["job_id"])
     drafted = meta.get("drafted") or {}
-    todo = [l for l in mapping["lines"] if l["section"] != "education" and l["item_id"] not in drafted]
+    todo = [l for l in mapping["lines"] if l["section"] not in AS_WRITTEN and l["item_id"] not in drafted]
     need_summary = not meta.get("summary")
     removed = meta.get("removed") or []
     if todo or need_summary:
-        lines_for_model = todo or [l for l in mapping["lines"] if l["section"] != "education"]
+        lines_for_model = todo or [l for l in mapping["lines"] if l["section"] not in AS_WRITTEN]
         numbered = {i + 1: l for i, l in enumerate(lines_for_model)}
         listing = "\n".join(f"{i}. [{l['title']}] {l['text']}" for i, l in numbered.items())
         keywords = "; ".join(r["text"] for r in fit["requirements"])

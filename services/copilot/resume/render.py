@@ -16,7 +16,8 @@ def _sections(blocks: dict):
     """Yield (heading, [(entry title, [bullet text])]) in export order, Skills after Projects."""
     if blocks.get("summary"):
         yield "Summary", [("", [blocks["summary"]])]
-    order = {"Experience": 0, "Projects": 1, "Education": 3}
+    order = {"Experience": 0, "Projects": 1, "Skill Highlights": 2, "Education": 3, "Certifications": 4,
+             "Achievements": 5, "Activities": 6, "Additional": 7}
     sections = sorted(blocks.get("sections", []), key=lambda s: order.get(s["heading"], 2))
     for s in sections:
         if s["heading"] == "Education" and blocks.get("skills"):

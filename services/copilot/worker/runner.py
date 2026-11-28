@@ -142,7 +142,7 @@ async def poll_gpu(camunda: Camunda, handlers: dict[str, Handler], size: int, wo
         took = False
         for job_type, fn in handlers.items():
             try:
-                jobs = await camunda.activate(job_type, worker, 1, job_timeout_ms, 1000)
+                jobs = await camunda.activate(job_type, worker, 1, job_timeout_ms, -1)  # negative: no long polling
             except Exception as error:  # noqa: BLE001
                 log.warning("activation of %s failed: %s", job_type, error)
                 await asyncio.sleep(5)

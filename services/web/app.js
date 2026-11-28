@@ -24,7 +24,8 @@ async function api(path, o = {}) {
   const headers = Object.assign({}, o.headers);
   if (state.token) headers.Authorization = "Bearer " + state.token;
   if (o.method === "POST") headers["Idempotency-Key"] = o.key || uuid();
-  const res = await fetch(path, Object.assign({}, o, { headers }));
+  let res;
+  try { res = await fetch(path, Object.assign({}, o, { headers })); } catch (e) { throw new Error("The app is not reachable. It may be restarting: wait a few seconds and try again."); }
   if (res.status === 401 && state.token) { signOut(); throw new Error("Your session ended. Sign in again."); }
   if (res.status === 429) throw new Error("Too many requests. Wait a few seconds and try again.");
   const body = await res.json().catch(() => ({}));
@@ -33,7 +34,7 @@ async function api(path, o = {}) {
 }
 const send = (method, path, json) => api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(json || {}) });
 const post = (path, json) => send("POST", path, json);
-async function until(fn, seconds, every = 3000) { // poll fn() until it returns a value
+async function until(fn, seconds, every = 1000) { // poll fn() until it returns a value
   const end = Date.now() + seconds * 1000;
   while (Date.now() < end) { const v = await fn(); if (v) return v; await sleep(every); }
   throw new Error("This is taking longer than usual. Open this page again in a minute.");
@@ -84,6 +85,7 @@ const routes = [
 let token = 0;
 async function route() {
   const hash = location.hash || "#/jobs"; const mine = ++token;
+  document.querySelectorAll(".savebar").forEach((b) => b.remove());
   $("nav").hidden = !state.token; $("updates-panel").hidden = true; say("");
   if (!state.token && hash !== "#/auth") { location.hash = "#/auth"; return; }
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", hash.startsWith("#/" + a.dataset.nav)));
@@ -93,7 +95,12 @@ async function route() {
   }
   location.hash = "#/jobs";
 }
-window.addEventListener("hashchange", route);
+let unsaved = false; // profile edits not yet saved
+window.addEventListener("hashchange", (e) => {
+  if (unsaved && !confirm("Leave without saving your profile changes?")) { history.replaceState(null, "", e.oldURL); return; }
+  unsaved = false; route();
+});
+window.addEventListener("beforeunload", (e) => { if (unsaved) { e.preventDefault(); e.returnValue = ""; } });
 
 // ---------------------------------------------------------------- sign in
 function viewAuth() {
@@ -138,13 +145,32 @@ async function viewCheck() {
   const prof = await api("/v1/profile");
   if (!prof.confirmed_version) return h("section", {}, h("h1", {}, "Check a job"), h("p", {}, "Confirm your profile first. ", h("a", { href: "#/profile" }, "Go to your profile")));
   const ta = h("textarea", { rows: 12, minlength: 20, maxlength: 20000, required: true });
-  const form = h("form", {}, h("label", {}, "Paste the job description (20 to 20,000 characters)", ta), h("button", { type: "submit" }, "Check my fit"));
+  const file = h("input", { type: "file", accept: ".pdf,.docx,.txt,.md" });
+  const note = h("p", { class: "hint" }, "Choose a PDF or Word file, or drop or paste it into the box below. Review the text before you check.");
+  const form = h("form", {}, h("label", {}, "Job posting file (optional)", file), note, h("label", {}, "Job description (20 to 20,000 characters)", ta), h("button", { type: "submit" }, "Check my fit"));
+  const fill = async (f) => {
+    if (!f) return;
+    const body = new FormData(); body.append("file", f);
+    const button = form.querySelector("button"); button.disabled = true; say(""); note.textContent = "Reading " + f.name + "...";
+    try {
+      const r = await api("/v1/job-text", { method: "POST", body });
+      ta.value = r.text; note.textContent = "Filled from " + f.name + (r.truncated ? " (cut at 20,000 characters)" : "") + ". Review it, then press Check my fit.";
+    } catch (err) { note.textContent = "Could not read " + f.name + "."; say(err.message, true); }
+    button.disabled = false; file.value = "";
+  };
+  file.addEventListener("change", () => fill(file.files[0]));
+  ta.addEventListener("paste", (e) => { const f = e.clipboardData && e.clipboardData.files[0]; if (f) { e.preventDefault(); fill(f); } });
+  ta.addEventListener("dragover", (e) => e.preventDefault());
+  ta.addEventListener("drop", (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) { e.preventDefault(); fill(f); } });
   form.addEventListener("submit", async (e) => {
     e.preventDefault(); e.submitter.disabled = true;
     try { const r = await post("/v1/jobs", { text: ta.value }); location.hash = "#/job/" + r.job_id; } catch (err) { say(err.message, true); e.submitter.disabled = false; }
   });
   return h("section", {}, h("h1", {}, "Check a job"), form);
 }
+
+const SECTIONS = { experience: "Experience", project: "Projects", skill: "Skills", skill_use: "What I did with my skills", education: "Education", certification: "Certifications", achievement: "Achievements", activity: "Extracurricular activities", other: "Other" };
+const origin = (p) => [SECTIONS[p.section], p.source].filter(Boolean).join(" · ");
 
 let wantAfter = 0;
 async function viewFit(jobId) {
@@ -162,8 +188,9 @@ async function viewFit(jobId) {
     h("p", {}, !f.eligible ? "The posting asks for " + f.min_experience_years + " years of experience and your profile shows " + f.years_experience + ", so this is rated poor whatever the skills." : "",
       gaps.length ? " Gaps: " + gaps.join(", ") + "." : " No gaps found in the listed requirements."));
   const rows = f.requirements.map((q) => h("tr", {}, h("td", {}, q.text), h("td", {}, q.level === "must" ? "Required" : "Nice to have"),
-    h("td", { class: q.result }, { matched: "Matched", partial: "Partly", gap: "Gap" }[q.result]), h("td", {}, q.evidence ? q.evidence.line : "No matching line")));
+    h("td", { class: q.result }, { matched: "Matched", partial: "Partly", gap: "Gap" }[q.result]), h("td", {}, q.evidence ? [q.evidence.line, h("div", { class: "muted small" }, origin(q.evidence))] : "No matching line")));
   out.append(h("table", { class: "stack" }, h("thead", {}, h("tr", {}, ...["Requirement", "Need", "Result", "Evidence from your profile"].map((t) => h("th", {}, t)))), h("tbody", {}, rows)));
+  if ((f.related_points || []).length) out.append(h("h2", {}, "Also relevant from your profile"), h("ul", { class: "plain" }, f.related_points.map((p) => h("li", {}, p.line, h("div", { class: "muted small" }, origin(p))))));
   out.append(h("details", {}, h("summary", {}, "Saved job description (" + fmt(r.job.saved_at) + ")"), h("pre", { class: "mail" }, r.job.text)));
   const jobs = await api("/v1/jobs"); const mineJob = jobs.jobs.find((j) => j.job_id === jobId) || {};
   const row = h("div", { class: "row" });
@@ -212,7 +239,7 @@ async function viewResume(id) {
   for (const s of r.blocks.sections) {
     out.append(h("h2", {}, s.heading));
     for (const e of s.entries) {
-      out.append(h("h3", {}, e.title));
+      if (e.title) out.append(h("h3", {}, e.title));
       for (const b of e.bullets) {
         const ta = h("textarea", { rows: 2, disabled: !editable }, b.text); bullets.push([b.sources[0], b.text, ta]);
         const changed = b.original !== b.text, isNew = r.previous_blocks && prev[b.sources[0]] === undefined, edited = r.previous_blocks && prev[b.sources[0]] !== undefined && prev[b.sources[0]] !== b.text;
@@ -333,65 +360,135 @@ async function newApplication() {
 async function viewProfile() {
   const prof = await api("/v1/profile");
   const out = h("section", {}, h("h1", {}, "Your profile"));
+  const { documents } = await api("/v1/documents");
   const input = h("input", { type: "file", multiple: true, accept: ".pdf,.docx,.txt,.md", required: true }), list = h("ul", { class: "plain" });
-  const up = h("form", {}, h("p", { class: "hint" }, "PDF, Word (.docx) or plain text, up to 10 MB each and 10 files. Files are scanned for viruses before they are read."), input, h("button", { type: "submit" }, prof.draft_id ? "Upload another resume" : "Upload and build my profile"), list);
+  const up = h("form", {}, h("p", { class: "hint" }, (prof.draft_id ? "Add other versions of your resume: new points join your profile and repeated ones are skipped. " : "You can pick several versions of your resume at once. ") + "PDF, Word (.docx) or plain text, up to 10 MB each and 10 files. Files are scanned for viruses before they are read."), input, h("button", { type: "submit" }, prof.draft_id ? "Add resumes to my profile" : "Upload and build my profile"), list);
   up.addEventListener("submit", async (e) => {
     e.preventDefault(); const body = new FormData(); for (const f of input.files) body.append("files", f);
+    if (unsaved) { say("Save your profile changes first, then add the resume.", true); return; }
     e.submitter.disabled = true; list.replaceChildren(h("li", {}, "Uploading..."));
     try {
-      const sent = await api("/v1/documents", { method: "POST", body }); list.replaceChildren(h("li", {}, "Reading " + sent.document_ids.length + " file(s). This takes a minute."));
+      const sent = await api("/v1/documents", { method: "POST", body }); list.replaceChildren(h("li", {}, "Reading " + sent.document_ids.length + " file(s). This takes a few seconds."));
       const startAfter = prof.draft_id || 0;
       await until(async () => { const p = await api("/v1/profile"); return p.draft_id && p.draft_id > startAfter ? p : null; }, 300);
       route();
     } catch (err) { say(err.message, true); e.submitter.disabled = false; }
   });
   out.append(up);
+  if (documents.length) out.append(h("details", {}, h("summary", {}, "Uploaded resumes (" + documents.length + ")"), h("ul", { class: "plain" }, documents.map((x) => h("li", {}, x.filename, " ", h("span", { class: "muted small" }, (x.status.startsWith("failed") ? "could not be read" : x.status.startsWith("parsed") ? "read" : "reading") + " · " + fmt(x.uploaded_at)))))));
   if (!prof.draft_id) { out.append(h("p", { class: "hint" }, "No profile yet. Upload a resume to start.")); return out; }
   const d = await api("/v1/profile/draft?draft_id=" + prof.draft_id), locked = d.status === "confirmed";
-  out.append(h("h2", {}, locked ? "Confirmed profile (version " + d.draft_id + ")" : "Review your draft"), h("p", { class: "hint" }, locked ? "This profile is used for matching and drafting." : "Check each line against your resume. Edit or remove a line. Only confirmed lines are used."));
-  const years = h("input", { type: "number", min: 0, max: 60, step: 0.5, value: d.years_experience, disabled: locked });
-  const ul = h("ul", { class: "plain items" });
-  for (const it of d.items) {
-    const li = h("li", { "data-id": it.item_id }), box = h("input", { value: it.text || "", disabled: locked, "aria-label": "Profile line" });
-    const del = h("button", { type: "button", class: "secondary", disabled: locked }, "Remove"); del.addEventListener("click", () => { li.classList.toggle("removed"); del.textContent = li.classList.contains("removed") ? "Undo" : "Remove"; });
-    li.append(h("span", { class: "kind" }, it.kind === "skill" ? "Skill" : it.title || "Line"), box, del); li._orig = it.text || ""; li._box = box; ul.append(li);
+  out.append(h("h2", {}, locked ? "Confirmed profile (version " + d.draft_id + ")" : "Review your draft"), h("p", { class: "hint" }, locked ? "This profile is used for matching and drafting. Change anything below, then press Save changes." : "Check each line against your resume. Edit or remove a line. Only confirmed lines are used."));
+  const years = h("input", { type: "number", min: 0, max: 60, step: 0.5, value: d.years_experience });
+  const ul = h("div", {}), lists = {}, groups = {}, added = [];
+  for (const [key, title] of Object.entries(SECTIONS)) {
+    lists[key] = h("ul", { class: "plain items" });
+    groups[key] = h("div", {}, h("h3", {}, title), lists[key]); groups[key].hidden = true; ul.append(groups[key]);
   }
+  const bullets = d.items.filter((i) => i.kind !== "skill");
+  const usedIn = (skill) => { const re = new RegExp("(^|[^A-Za-z0-9+#])" + skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^A-Za-z0-9+#])", "i"); return bullets.filter((b) => re.test(b.text || "")); };
+  const row = (section, tag, text, note) => {
+    const li = h("li", {}), box = h("input", { value: text, maxlength: section === "skill" ? 80 : 400, "aria-label": SECTIONS[section] + " point" });
+    const del = h("button", { type: "button", class: "secondary" }, "Remove"); del.addEventListener("click", () => { li.classList.toggle("removed"); del.textContent = li.classList.contains("removed") ? "Undo" : "Remove"; });
+    li.append(h("span", { class: "kind" }, tag), box, del); if (note) li.append(note);
+    li._box = box; lists[section].append(li); groups[section].hidden = false;
+    return li;
+  };
+  const newSection = h("select", { "aria-label": "Section of the new point" }, Object.entries(SECTIONS).map(([k, v]) => h("option", { value: k }, v)));
+  const newTitle = h("input", { placeholder: "Heading: job, project or skill name", maxlength: 200, "aria-label": "Heading of the new point" });
+  const newText = h("input", { placeholder: "The point, for example: Wrote Python scripts that cleaned 5,000 records", maxlength: 400, "aria-label": "New point" });
+  for (const it of d.items) {
+    const skill = it.kind === "skill", section = skill ? "skill" : it.section;
+    let note = null;
+    if (skill) {
+      const uses = usedIn(it.text || "");
+      const more = h("button", { type: "button", class: "secondary" }, "Add what you did");
+      more.addEventListener("click", () => { newSection.value = "skill_use"; newTitle.value = it.text; newText.scrollIntoView({ block: "center" }); newText.focus(); });
+      note = h("div", { class: "muted small" }, uses.length ? "Used in: " + uses.slice(0, 2).map((u) => u.text).join(" / ") + (uses.length > 2 ? " (+" + (uses.length - 2) + " more)" : "") : "No point shows how you used this yet.", " ", more);
+    } else if (it.source) note = h("div", { class: "muted small" }, "From " + it.source);
+    const li = row(section, skill ? "Skill" : it.title || SECTIONS[section], it.text || "", note);
+    li.dataset.id = it.item_id; li._orig = it.text || "";
+  }
+  const addButton = h("button", { type: "button", class: "secondary" }, "Add point");
+  addButton.addEventListener("click", () => {
+    const section = newSection.value, text = newText.value.trim(), title = newTitle.value.trim();
+    if (!text) { say("Write the point first.", true); return; }
+    const li = row(section, section === "skill" ? "Skill" : title || SECTIONS[section], text, h("div", { class: "muted small" }, "New: press the save button to keep it"));
+    li._new = { section, title }; added.push(li); newText.value = ""; say("Point added below. Save to keep it.");
+  });
+  const adder = h("div", { class: "card" }, h("h3", {}, "Add a point"), h("p", { class: "hint" }, "What you did with a skill, achievements, extracurriculars, certifications or anything your resumes left out. Add only what is true: it is used in fit checks and resumes."), h("div", { class: "grid" }, newSection, newTitle), newText, h("div", { class: "row" }, addButton));
   const CONTACT = [["full_name", "Full name"], ["email", "Email"], ["phone", "Phone"], ["location", "Location"], ["linkedin", "LinkedIn"], ["github", "GitHub"], ["portfolio", "Portfolio"], ["notice_period", "Notice period"]];
-  const cbox = {}; for (const [k, t] of CONTACT) cbox[k] = h("input", { value: (d.contact || {})[k] || "", disabled: locked, "aria-label": t });
+  const cbox = {}; for (const [k, t] of CONTACT) cbox[k] = h("input", { value: (d.contact || {})[k] || "", "aria-label": t });
   const found = CONTACT.filter(([k]) => (d.contact || {})[k]).length;
   out.append(h("h2", {}, "Contact details"), h("p", { class: "hint" }, locked ? "Used to fill forms and resumes." : "Found " + found + " of " + CONTACT.length + " in your resume, including its clickable links. Fix or complete them: they fill application forms and your resume header."),
-    h("div", { class: "grid" }, CONTACT.map(([k, t]) => h("label", {}, t, cbox[k]))), h("h2", {}, "Experience"), h("label", { class: "inline" }, "Years of work experience", years), ul);
-  if (locked) {
-    const edit = h("button", { type: "button", class: "secondary" }, "Edit this profile");
-    edit.addEventListener("click", async () => { edit.disabled = true; try { await post("/v1/profile/edit", {}); route(); } catch (err) { say(err.message, true); edit.disabled = false; } });
-    out.insertBefore(h("div", { class: "row" }, edit, h("span", { class: "hint" }, "Editing starts a new draft. Your confirmed profile stays in use until you confirm the new one.")), out.children[2]);
-  }
-  if (!locked) {
-    const ok = h("button", { type: "button" }, "Confirm profile"), okTop = h("button", { type: "button" }, "Confirm profile");
-    out.insertBefore(h("div", { class: "row" }, okTop, h("span", { class: "hint" }, "Review below, then confirm. You can edit it again later.")), out.children[2]);
-    const confirm = () => ok.click();
-    okTop.addEventListener("click", confirm);
-    ok.addEventListener("click", async () => {
-      const edited = []; ul.querySelectorAll("li").forEach((li) => { const t = li._box.value.trim(); if (li.classList.contains("removed") || !t) edited.push({ item_id: li.dataset.id, delete: true }); else if (t !== li._orig) edited.push({ item_id: li.dataset.id, text: t }); });
-      ok.disabled = okTop.disabled = true;
-      try { await post("/v1/profile/confirm", { draft_id: d.draft_id, years_experience: Number(years.value), edited_items: edited, contact: Object.fromEntries(CONTACT.map(([k]) => [k, cbox[k].value.trim()])) }); say("Saving and preparing your profile for matching...");
-        await until(async () => (await api("/v1/profile/draft?draft_id=" + d.draft_id)).status === "confirmed", 240); location.hash = "#/settings"; } catch (err) { say(err.message, true); ok.disabled = okTop.disabled = false; }
-    });
-    out.append(ok);
-  }
+    h("div", { class: "grid" }, CONTACT.map(([k, t]) => h("label", {}, t, cbox[k]))), h("h2", {}, "Your points"), h("label", { class: "inline" }, "Years of work experience", years), ul, adder);
+  const m = d.merge;
+  if (m && !locked && d.draft_id > 1) out.append(h("div", { class: "card" }, h("p", {}, "From your latest upload: " + m.added + " new point(s) added, " + m.repeats + " repeat(s) skipped. Press Confirm profile to use them."), m.skipped.length ? h("details", {}, h("summary", {}, "Reworded points that were skipped"), h("ul", {}, m.skipped.map((x) => h("li", {}, x.text, h("div", { class: "muted small" }, "Already covered by: " + x.same_as))))) : ""));
+  const action = locked ? "Save changes" : "Confirm profile";
+  const ok = h("button", { type: "button" }, action), okTop = h("button", { type: "button" }, action);
+  out.insertBefore(h("div", { class: "row" }, okTop, h("span", { class: "hint" }, locked ? "Edit any field, then save." : "Review below, then confirm. You can edit it again later.")), out.children[1]);
+  okTop.addEventListener("click", () => ok.click());
+  // a bar that stays on screen: unsaved changes, progress and errors are visible however far the page is scrolled
+  const mine = token, barText = h("span", {}), barSave = h("button", { type: "button" }, action), bar = h("div", { class: "savebar", role: "status" }, barText, barSave);
+  bar.hidden = true; barSave.addEventListener("click", () => ok.click());
+  const status = (message) => { barText.textContent = message; bar.hidden = false; if (!bar.isConnected && mine === token) document.body.append(bar); };
+  const touched = () => { unsaved = true; status("You have unsaved changes."); };
+  out.addEventListener("input", (e) => { if (e.target.type !== "file" && e.target !== newSection && e.target !== newTitle) touched(); });
+  out.addEventListener("click", (e) => { if (["Remove", "Undo"].includes(e.target.textContent) || e.target === addButton) setTimeout(() => { if (e.target !== addButton || added.length) touched(); }); });
+  ok.addEventListener("click", async () => {
+    if (newText.value.trim()) addButton.click(); // a point typed but not yet added is saved too
+    const add = added.filter((li) => !li.classList.contains("removed") && li._box.value.trim()).map((li) => Object.assign({ text: li._box.value.trim() }, li._new));
+    let edited = []; ul.querySelectorAll("li[data-id]").forEach((li) => { const t = li._box.value.trim(); if (li.classList.contains("removed") || !t) edited.push({ item_id: li.dataset.id, delete: true }); else if (t !== li._orig) edited.push({ item_id: li.dataset.id, text: t }); });
+    ok.disabled = okTop.disabled = barSave.disabled = true; say("Saving and preparing your profile for matching..."); setTimeout(() => status("Saving..."));
+    try {
+      let draftId = d.draft_id;
+      if (locked) { // a confirmed version is never changed in place: copy it to a new draft and apply the edits there
+        draftId = (await post("/v1/profile/edit", {})).draft_id;
+        const pool = (await api("/v1/profile/draft?draft_id=" + draftId)).items;
+        edited = edited.map((e) => {
+          const old = d.items.find((i) => i.item_id === e.item_id);
+          const at = pool.findIndex((i) => i.kind === old.kind && i.title === old.title && i.text === old.text);
+          return Object.assign({}, e, { item_id: pool.splice(at, 1)[0].item_id });
+        });
+      }
+      await post("/v1/profile/confirm", { draft_id: draftId, years_experience: Number(years.value), edited_items: edited, added_items: add, contact: Object.fromEntries(CONTACT.map(([k]) => [k, cbox[k].value.trim()])) });
+      await until(async () => (await api("/v1/profile/draft?draft_id=" + draftId)).status === "confirmed", 240);
+      unsaved = false;
+      if (locked) { await route(); say("Saved."); toast("Saved."); } else location.hash = "#/settings";
+    } catch (err) { say(err.message, true); status("Not saved: " + err.message); ok.disabled = okTop.disabled = barSave.disabled = false; }
+  });
+  const discard = h("button", { type: "button", class: "danger" }, "Discard this draft");
+  discard.addEventListener("click", async () => {
+    if (!confirm("Discard this draft and everything in it? Your last confirmed profile stays.")) return;
+    discard.disabled = true;
+    try { await api("/v1/profile/discard?draft_id=" + d.draft_id, { method: "POST" }); unsaved = false; await route(); say("Draft discarded."); } catch (err) { say(err.message, true); discard.disabled = false; }
+  });
+  out.append(ok, locked ? "" : h("div", { class: "row" }, discard));
   return out;
+}
+function toast(message) { // short confirmation where the eye is, at the bottom of the screen
+  const t = h("div", { class: "savebar", role: "status" }, message); document.body.append(t); setTimeout(() => t.remove(), 4000);
 }
 
 // ---------------------------------------------------------------- learning (S-09)
 async function viewLearning() {
   const l = await api("/v1/learning");
-  const out = h("section", {}, h("h1", {}, "What the copilot has learned"), h("p", { class: "hint" }, "Everything here is stored on this computer and used only to rank your own lines and answers."));
-  const counts = Object.entries(l.signal_counts);
-  out.append(h("h2", {}, "Signals"), counts.length ? h("ul", { class: "plain" }, counts.map(([k, v]) => h("li", {}, label(k) + ": " + v))) : h("p", { class: "hint" }, "None yet."));
-  out.append(h("h2", {}, "Outcomes by fit band"), l.outcomes_by_band.length ? h("table", {}, h("thead", {}, h("tr", {}, ...["Fit", "Status", "Applications"].map((t) => h("th", {}, t)))), h("tbody", {}, l.outcomes_by_band.map((r) => h("tr", {}, h("td", {}, label(r.band)), h("td", {}, label(r.status)), h("td", {}, r.count))))) : h("p", { class: "hint" }, "No applications yet."));
-  out.append(h("h2", {}, "Your edits to tailored resumes"), l.edits.length ? h("ul", { class: "plain" }, l.edits.map((e) => h("li", {}, h("span", { class: "muted small" }, e.section + ": "), h("span", { class: "was" }, e.before || "(removed)"), " to ", e.after || "(removed)"))) : h("p", { class: "hint" }, "None yet."));
-  out.append(h("h2", {}, "Approved answers kept for reuse"), l.approved_answers.length ? h("ul", { class: "plain" }, l.approved_answers.map((a) => h("li", {}, h("strong", {}, a.question), h("br"), a.answer))) : h("p", { class: "hint" }, "None yet."));
-  out.append(h("h2", {}, "Form field corrections"), l.field_mappings.length ? h("ul", { class: "plain" }, l.field_mappings.map((m) => h("li", {}, m.portal + ": \"" + m.label + "\" is " + (PATHS[m.path] || m.path)))) : h("p", { class: "hint" }, "None yet."));
+  const out = h("section", {}, h("h1", {}, "What the copilot has learned"), h("p", { class: "hint" }, "Everything here is stored on this computer and used only to rank your own lines and answers. Editing your profile does not appear here: the actions below do."));
+  // heading, how it fills, and the content or an empty note
+  const part = (title, how, content) => out.append(h("h2", {}, title), h("p", { class: "hint" }, "How this fills: " + how), content || h("p", { class: "muted" }, "None yet."));
+  // "approved_answers" is recorded for every logged application, even with no answers: the list below shows the real ones
+  const names = { fit_result: "Fit checks", edit: "Resumes approved", outcome: "Replies recorded", no_response: "No response", skip: "Jobs skipped" };
+  const counts = Object.entries(l.signal_counts).filter(([k]) => k !== "approved_answers");
+  part("Activity", "each fit check, approved resume, skipped job, recorded reply or unanswered application adds one.",
+    counts.length && h("ul", { class: "plain" }, counts.map(([k, v]) => h("li", {}, (names[k] || label(k)) + ": " + v))));
+  part("Outcomes by fit band", "log an application from a job you have checked, then record replies on it. An application you typed in by hand shows as \"Not linked to a checked job\".",
+    l.outcomes_by_band.length && h("table", {}, h("thead", {}, h("tr", {}, ...["Fit", "Status", "Applications"].map((t) => h("th", {}, t)))), h("tbody", {}, l.outcomes_by_band.map((r) => h("tr", {}, h("td", {}, r.band === "unknown" ? "Not linked to a checked job" : label(r.band)), h("td", {}, label(r.status)), h("td", {}, r.count))))));
+  part("Your edits to tailored resumes", "tailor a resume, change or delete a line, then press Approve and save. A line you delete is ranked lower next time.",
+    l.edits.length && h("ul", { class: "plain" }, l.edits.map((e) => h("li", {}, h("span", { class: "muted small" }, e.section + ": "), h("span", { class: "was" }, e.before || "(removed)"), " to ", e.after || "(removed)"))));
+  part("Approved answers kept for reuse", "fill a form that has a written question using the browser extension, check the answer, then press Yes, I submitted.",
+    l.approved_answers.length && h("ul", { class: "plain" }, l.approved_answers.map((a) => h("li", {}, h("strong", {}, a.question), h("br"), a.answer))));
+  part("Form field corrections", "on an application form page, change what a field means, then press Yes, I submitted. The choice is remembered for that website.",
+    l.field_mappings.length && h("ul", { class: "plain" }, l.field_mappings.map((m) => h("li", {}, m.portal + ": \"" + m.label + "\" is " + (PATHS[m.path] || m.path)))));
   return out;
 }
 

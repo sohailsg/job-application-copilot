@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from .. import rules
 from ..llm import LlmQueued, fit_to_budget, get_gateway, get_prompts, wrap_data
+from ..userdata import section_of
 from ..worker.handlers import LEARN_HOOKS, NOTIFY_HOOKS, add_inbox
 from ..worker.runner import Job, handler
 from .schemas import JOB_EXTRACTION, RERANK
@@ -138,10 +139,24 @@ async def score_fit(job: Job, conn) -> dict:
         "ORDER BY profile_version DESC, created_at DESC LIMIT 1"))).first()
     years = float(years_row.y) if years_row and years_row.y is not None else 0.0
     score, eligible, band = rules.score_fit(matches, years, ex.get("min_experience_years"))
+    points = (await conn.execute(text(
+        "SELECT p.item_id, p.item_type, p.data, d.filename, max(1 - (pe.embedding <=> r.embedding)) AS sim "
+        "FROM profile_item p JOIN profile_item_embedding pe USING (item_id) "
+        "JOIN jd_requirement_embedding r ON r.job_id = CAST(:j AS uuid) AND r.embedding_model_id = pe.embedding_model_id "
+        "LEFT JOIN source_document d ON d.doc_id = p.source_doc_id "
+        "WHERE p.profile_version = :v AND p.confirmed AND p.item_type <> 'meta' "
+        "GROUP BY p.item_id, p.item_type, p.data, d.filename ORDER BY sim DESC"),
+        {"j": job_id, "v": ex["profile_version"]})).all()
+    origin = {str(p.item_id): {"section": section_of(p.data, p.item_type), "source": p.filename} for p in points}
+    used = {m["candidates"][m["best"]]["item_id"] for m in matches if m["best"] >= 0 and m["result"] != "gap"}
+    related = [{"line": p.data.get("text"), "similarity": round(float(p.sim), 3), **origin[str(p.item_id)]}
+               for p in points if str(p.item_id) not in used and p.item_type == "bullet" and float(p.sim) >= rules.PARTIAL]
     report = {"job_id": job_id, "title": ex.get("title"), "company": ex.get("company"), "band": band, "skill_score": score, "eligible": eligible,
               "years_experience": years, "min_experience_years": ex.get("min_experience_years"),
               "requirements": [{"text": m["text"], "level": m["level"], "result": m["result"], "similarity": m["sim"],
-                                "evidence": (m["candidates"][m["best"]] if m["best"] >= 0 else None)} for m in matches],
+                                "evidence": ({**m["candidates"][m["best"]], **origin.get(m["candidates"][m["best"]]["item_id"], {})}
+                                           if m["best"] >= 0 else None)} for m in matches],
+              "related_points": related[:6],
               "gaps": [m["text"] for m in matches if m["result"] == "gap"]}
     await conn.execute(text(
         "INSERT INTO fit_report (user_id, job_id, profile_version, band, skill_score, eligible, report) "

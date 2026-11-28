@@ -49,7 +49,8 @@ async def current_profile(user_id: UUID = Depends(reader_user)) -> dict:
     from ..store import user_tx
     async with user_tx(user_id) as conn:
         row = (await conn.execute(text(
-            "SELECT profile_version, status FROM candidate_profile ORDER BY profile_version DESC LIMIT 1"))).first()
+            "SELECT profile_version, status FROM candidate_profile WHERE status <> 'discarded' "
+            "ORDER BY profile_version DESC LIMIT 1"))).first()
         confirmed = (await conn.execute(text(
             "SELECT max(profile_version) AS v FROM candidate_profile WHERE status = 'confirmed'"))).first()
     return {"draft_id": row.profile_version if row else None, "status": row.status if row else None,

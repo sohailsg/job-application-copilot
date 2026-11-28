@@ -1,7 +1,7 @@
 """Handlers for the upper half of ToBe1: extract, build-profile, save-profile (FRD 6.3).
 
 Flow: extract writes unconfirmed profile_item rows at staging version 0 (one per evidence line, with the source
-document); build-profile merges duplicates and turns the staging rows into draft version n; the user edits and
+document); build-profile adds the points that are new to the master profile as draft version n; the user edits and
 confirms in the client; save-profile embeds the confirmed lines and marks the version confirmed."""
 from __future__ import annotations
 
@@ -11,9 +11,11 @@ from pathlib import Path
 from sqlalchemy import text
 
 from .. import config
-from ..llm import fit_to_budget, get_gateway, get_prompts, wrap_data
+from ..llm import LlmQueued, fit_to_budget, get_gateway, get_prompts, wrap_data
 from ..llm.gate import BATCH
+from ..rules import merge as rm
 from ..worker.runner import Job, handler
+from . import structure
 from .contact import extract_links, merge, parse_contact
 from .parse import Rejected, clean_line, detect, extract_text, grounded
 
@@ -28,6 +30,8 @@ PROFILE_EXTRACTION = {
                            "title": {"type": "string", "maxLength": 200},
                            "bullets": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 400}}}}}}}
 STAGING = 0
+SECTION_TITLE = {"education": "Education", "achievement": "Achievements", "certification": "Certifications",
+                 "activity": "Activities"}
 INPUT_TOKENS = 2800
 
 
@@ -38,7 +42,7 @@ async def _insert_line(conn, user_id, doc_id, kind: str, data: dict) -> None:
         {"u": str(user_id), "v": STAGING, "t": kind, "d": doc_id, "x": json.dumps(data)})
 
 
-@handler("copilot.extract", pool="gpu")
+@handler("copilot.extract", pool="io")
 async def extract(job: Job, conn) -> dict:
     """AI_Extract: parse every received file of the batch and extract grounded profile lines. A bad file is
     marked with its reason and the rest of the batch continues (EX-01)."""
@@ -59,18 +63,40 @@ async def extract(job: Job, conn) -> dict:
             await conn.execute(text("UPDATE source_document SET parse_status = :s WHERE doc_id = :d"),
                                {"s": status, "d": doc.doc_id})
             continue
+        parsed = structure.parse_resume(source)
+        if structure.enough(parsed):  # read by its headings: instant, and every line is copied from the file
+            for item in parsed["items"]:
+                await _insert_line(conn, user_id, doc.doc_id, "bullet", item)
+            for skill in parsed["skills"]:
+                await _insert_line(conn, user_id, doc.doc_id, "skill", {"text": skill, "title": "Skills"})
+            await _insert_line(conn, user_id, doc.doc_id, "meta",
+                               {"years_experience": parsed["years_experience"], "contact": contact})
+            await conn.execute(text("UPDATE source_document SET parse_status = :s WHERE doc_id = :d"),
+                               {"s": f"parsed:{len(parsed['items']) + len(parsed['skills'])}:0", "d": doc.doc_id})
+            continue
         result = await get_gateway().chat("AI_Extract", prompt.text, wrap_data(source[:budget_chars]),
                                           PROFILE_EXTRACTION, user_id=user_id, trace_id=job.key, prompt=prompt,
                                           priority=BATCH)
         kept = dropped = 0
+        extras = [(i["section"], i["text"]) for i in parsed["items"] if i["section"] in SECTION_TITLE]
+        extra_keys = {rm.key(line) for _, line in extras}
+        has_education = any(section == "education" for section, _ in extras)
         for item in result["items"]:
+            if item["type"] == "education" and has_education:
+                continue  # the file's own education lines are used
             for bullet in map(clean_line, item["bullets"]):
+                if rm.key(bullet) in extra_keys:
+                    continue  # added below under its own heading
                 if bullet and grounded(bullet, source):
                     await _insert_line(conn, user_id, doc.doc_id, "bullet", {"text": bullet, "title": item["title"],
                                                                             "section": item["type"]})
                     kept += 1
                 else:
                     dropped += 1
+        for section, line in extras:
+            await _insert_line(conn, user_id, doc.doc_id, "bullet",
+                               {"text": line, "title": SECTION_TITLE[section], "section": section})
+            kept += 1
         for skill in result["skills"]:
             if grounded(skill, source):
                 await _insert_line(conn, user_id, doc.doc_id, "skill", {"text": skill, "title": "Skills"})
@@ -86,39 +112,73 @@ async def extract(job: Job, conn) -> dict:
 
 @handler("copilot.build-profile", pool="io")
 async def build_profile(job: Job, conn) -> dict:
-    """AI_Build: merge duplicate lines across documents and turn the staging rows into draft version n."""
+    """AI_Build: add the staging rows to the master profile. Draft version n starts as a copy of the newest
+    profile; a point from the new files is added only when it does not repeat one already there."""
     user_id = job.variables["user_id"]
-    rows = (await conn.execute(text(
-        "SELECT item_id, item_type, data FROM profile_item WHERE profile_version = :s ORDER BY created_at"),
-        {"s": STAGING})).all()
+    select = ("SELECT item_id, item_type, source_doc_id, data FROM profile_item WHERE profile_version = :v "
+              "ORDER BY created_at, item_id")
+    rows = (await conn.execute(text(select), {"v": STAGING})).all()
     if not rows:
         raise ValueError("nothing was extracted from the uploaded files")
-    version = (await conn.execute(text("SELECT coalesce(max(profile_version), 0) + 1 AS v FROM candidate_profile"))).one().v
+    latest = (await conn.execute(text("SELECT max(profile_version) AS v FROM candidate_profile"))).one().v
+    newest = (await conn.execute(text(
+        "SELECT max(profile_version) AS v FROM candidate_profile WHERE status <> 'discarded'"))).one().v
+    old = [] if newest is None else (await conn.execute(text(select), {"v": newest})).all()
+    version = (latest or 0) + 1
     await conn.execute(text("INSERT INTO candidate_profile (user_id, profile_version, status) "
                             "VALUES (CAST(:u AS uuid), :v, 'draft')"), {"u": str(user_id), "v": version})
-    seen: set[tuple[str, str]] = set()
-    years, contacts = 0.0, []
+    old_lines = [r for r in old if r.item_type != "meta"]
+    new_lines = [r for r in rows if r.item_type != "meta"]
+    bullets = [r.data["text"] for r in old_lines + new_lines if r.item_type == "bullet"]
+    vectors: dict[str, list[float]] = {}
+    if bullets:
+        try:
+            found, _ = await get_gateway().embed(bullets, "document", user_id=user_id, trace_id=job.key,
+                                                 priority=BATCH)
+            vectors = dict(zip(bullets, found))
+        except LlmQueued:
+            pass  # without embeddings, repeats are still found by their words
+
+    def point(r) -> dict:
+        return {"kind": r.item_type, "text": r.data["text"], "vector": vectors.get(r.data["text"])}
+
+    for r in old_lines:
+        await conn.execute(text(
+            "INSERT INTO profile_item (user_id, profile_version, item_type, confirmed, source_doc_id, data) "
+            "VALUES (CAST(:u AS uuid), :v, :t, false, :d, CAST(:x AS jsonb))"),
+            {"u": str(user_id), "v": version, "t": r.item_type, "d": r.source_doc_id, "x": json.dumps(r.data)})
+    pool = [r.data["text"] for r in old_lines]
+    skipped, added = [], 0
+    for i, same_as in rm.plan([point(r) for r in old_lines], [point(r) for r in new_lines]):
+        row = new_lines[i]
+        if same_as is None:
+            pool.append(row.data["text"])
+            added += 1
+            await conn.execute(text("UPDATE profile_item SET profile_version = :v WHERE item_id = :i"),
+                               {"v": version, "i": row.item_id})
+        else:
+            if row.item_type == "bullet" and rm.key(row.data["text"]) != rm.key(pool[same_as]):
+                skipped.append({"text": row.data["text"], "same_as": pool[same_as]})
+            await conn.execute(text("DELETE FROM profile_item WHERE item_id = :i"), {"i": row.item_id})
+    before = next((r.data for r in old if r.item_type == "meta"), {})
+    years, contacts = 0.0, [before.get("contact") or {}]  # what the user already reviewed wins
     for row in rows:
         if row.item_type == "meta":
             years = max(years, float(row.data.get("years_experience", 0)))
             contacts.append(row.data.get("contact") or {})
             await conn.execute(text("DELETE FROM profile_item WHERE item_id = :i"), {"i": row.item_id})
-            continue
-        key = (row.item_type, " ".join(row.data["text"].lower().split()))
-        if key in seen:
-            await conn.execute(text("DELETE FROM profile_item WHERE item_id = :i"), {"i": row.item_id})
-            continue
-        seen.add(key)
-        await conn.execute(text("UPDATE profile_item SET profile_version = :v WHERE item_id = :i"),
-                           {"v": version, "i": row.item_id})
+    if before:
+        years = float(before.get("years_experience") or 0) or years
+    meta = {"years_experience": years, "contact": merge(contacts),
+            "merge": {"added": added, "repeats": len(new_lines) - added, "skipped": skipped[:40]}}
     await conn.execute(text(
         "INSERT INTO profile_item (user_id, profile_version, item_type, confirmed, data) "
         "VALUES (CAST(:u AS uuid), :v, 'meta', false, CAST(:d AS jsonb))"),
-        {"u": str(user_id), "v": version, "d": json.dumps({"years_experience": years, "contact": merge(contacts)})})
+        {"u": str(user_id), "v": version, "d": json.dumps(meta)})
     return {"draft_id": str(version)}
 
 
-@handler("copilot.save-profile", pool="gpu")
+@handler("copilot.save-profile", pool="io")
 async def save_profile(job: Job, conn) -> dict:
     """AI_Save: embed the confirmed lines of the draft and mark the version confirmed. Safe to run twice."""
     user_id, version = job.variables["user_id"], int(job.variables["draft_id"])

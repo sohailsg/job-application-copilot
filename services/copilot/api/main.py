@@ -20,7 +20,8 @@ from sqlalchemy.exc import IntegrityError
 
 from .. import config
 from ..profile.contact import KEYS
-from ..profile.parse import Rejected, detect
+from ..userdata import SECTIONS, section_of
+from ..profile.parse import Rejected, detect, extract_text
 from ..userdata import preferences, save_preferences
 from ..store import system_tx, user_tx
 from ..worker.outbox import enqueue_message
@@ -113,6 +114,9 @@ async def inbox_stream(request: Request, after: int = 0, user_id: UUID = Depends
 
 
 # -- documents and profile (INT-01, INT-02, INT-03) ----------------------------------------------------------
+SECTION_NAMES = {"experience": "Experience", "project": "Project", "education": "Education",
+                 "skill_use": "Skill in use", "achievement": "Achievements", "certification": "Certifications",
+                 "activity": "Activities", "other": "Other"}
 MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD_MB", "10")) * 1024 * 1024
 MAX_FILES = int(os.environ.get("MAX_BATCH_FILES", "10"))
 
@@ -161,6 +165,38 @@ async def post_documents(files: list[UploadFile], idempotency_key: str | None = 
     return await idempotent(user_id, idempotency_key, "".join(b[3] for b in blobs).encode(), effect)
 
 
+@app.post("/v1/job-text")
+async def job_text(file: UploadFile, user_id: UUID = Depends(limited_user)) -> dict:
+    """Read the text of a job posting file so the user can review it before the fit check. Nothing is stored."""
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, f"the file is larger than {MAX_UPLOAD // 1024 // 1024} MB")
+    try:
+        kind = detect(data, file.filename or "")
+        threat = await scan(data)
+        if threat:
+            raise HTTPException(422, "rejected by the virus scan")
+        content = await asyncio.to_thread(extract_text, data, kind)
+    except ScannerUnavailable:
+        raise HTTPException(503, "virus scanner unavailable, try again", headers={"Retry-After": "30"}) from None
+    except Rejected as error:
+        reason = {"no_text_found": "no text found; a scanned image cannot be read",
+                  "corrupt_file": "the file could not be opened"}.get(str(error), "use a PDF, Word or text file")
+        raise HTTPException(415, reason) from None
+    return {"text": content[:20000], "truncated": len(content) > 20000}
+
+
+@app.get("/v1/documents")
+async def list_documents(user_id: UUID = Depends(reader_user)) -> dict:
+    """The resumes this user has uploaded, newest first."""
+    async with user_tx(user_id) as conn:
+        rows = (await conn.execute(text(
+            "SELECT doc_id, filename, parse_status, created_at FROM source_document ORDER BY created_at DESC "
+            "LIMIT 50"))).all()
+    return {"documents": [{"doc_id": str(r.doc_id), "filename": r.filename, "status": r.parse_status,
+                           "uploaded_at": r.created_at.isoformat()} for r in rows]}
+
+
 @app.get("/v1/documents/{batch_id}")
 async def get_batch(batch_id: UUID, user_id: UUID = Depends(reader_user)) -> dict:
     async with user_tx(user_id) as conn:
@@ -178,13 +214,15 @@ async def get_draft(draft_id: int, user_id: UUID = Depends(reader_user)) -> dict
         if head is None:
             raise HTTPException(404, "draft not found")
         rows = (await conn.execute(text(
-            "SELECT item_id, item_type, data FROM profile_item WHERE profile_version = :v ORDER BY created_at"),
-            {"v": draft_id})).all()
+            "SELECT p.item_id, p.item_type, p.data, d.filename FROM profile_item p "
+            "LEFT JOIN source_document d ON d.doc_id = p.source_doc_id WHERE p.profile_version = :v "
+            "ORDER BY p.created_at, p.item_id"), {"v": draft_id})).all()
     meta = next((r.data for r in rows if r.item_type == "meta"), {})
     return {"draft_id": draft_id, "status": head.status, "years_experience": meta.get("years_experience", 0),
-            "contact": meta.get("contact", {}),
+            "contact": meta.get("contact", {}), "merge": meta.get("merge"),
             "items": [{"item_id": str(r.item_id), "kind": r.item_type, "text": r.data.get("text"),
-                       "title": r.data.get("title")} for r in rows if r.item_type != "meta"]}
+                       "title": r.data.get("title"), "section": section_of(r.data, r.item_type),
+                       "source": r.filename} for r in rows if r.item_type != "meta"]}
 
 
 class ItemEdit(BaseModel):
@@ -193,10 +231,17 @@ class ItemEdit(BaseModel):
     delete: bool = False
 
 
+class NewItem(BaseModel):
+    section: str = Field(pattern="^(skill|" + "|".join(SECTIONS) + ")$")
+    title: str = Field(default="", max_length=200)
+    text: str = Field(min_length=1, max_length=400)
+
+
 class Confirm(BaseModel):
     draft_id: int
     years_experience: float | None = Field(default=None, ge=0, le=60)
     edited_items: list[ItemEdit] = Field(default_factory=list, max_length=500)
+    added_items: list[NewItem] = Field(default_factory=list, max_length=100)  # points typed by the user
     contact: dict[str, str] | None = Field(default=None, max_length=8)  # reviewed contact details (keys: contact.KEYS)
 
 
@@ -222,6 +267,21 @@ async def confirm_profile(request: Request, idempotency_key: str | None = Header
                     "UPDATE profile_item SET data = jsonb_set(data, '{text}', to_jsonb(CAST(:t AS text))) "
                     "WHERE item_id = :i AND profile_version = :v AND item_type <> 'meta'"),
                     {"t": e.text, "i": e.item_id, "v": item.draft_id})
+        for new in item.added_items:
+            line, title = " ".join(new.text.split()), " ".join(new.title.split())
+            if not line:
+                continue
+            if new.section == "skill":
+                kind, data = "skill", {"text": line[:80], "title": "Skills"}
+            else:
+                if new.section == "skill_use" and title and title.lower() not in line.lower():
+                    line = f"{title}: {line}"  # the skill name is part of what gets matched
+                kind, data = "bullet", {"text": line[:400], "section": new.section,
+                                        "title": title or SECTION_NAMES[new.section]}
+            await conn.execute(text(
+                "INSERT INTO profile_item (user_id, profile_version, item_type, confirmed, data) "
+                "VALUES (:u, :v, :t, false, CAST(:d AS jsonb))"),
+                {"u": user_id, "v": item.draft_id, "t": kind, "d": json.dumps(data)})
         if item.years_experience is not None:
             await conn.execute(text(
                 "UPDATE profile_item SET data = jsonb_set(data, '{years_experience}', to_jsonb(CAST(:y AS float))) "
@@ -249,12 +309,12 @@ async def edit_profile(request: Request, idempotency_key: str | None = Header(de
     until the new draft is confirmed. An open draft is returned instead of starting a second one."""
     async def effect(conn) -> tuple[int, dict]:
         newest = (await conn.execute(text("SELECT profile_version, status FROM candidate_profile "
-                                          "ORDER BY profile_version DESC LIMIT 1"))).first()
+                                          "WHERE status <> 'discarded' ORDER BY profile_version DESC LIMIT 1"))).first()
         if newest is None:
             raise HTTPException(404, "no profile yet: upload a resume first")
         if newest.status == "draft":
             return 200, {"draft_id": newest.profile_version, "existing": True}
-        version = newest.profile_version + 1
+        version = (await conn.execute(text("SELECT max(profile_version) + 1 AS v FROM candidate_profile"))).one().v
         await conn.execute(text("INSERT INTO candidate_profile (user_id, profile_version, status) "
                                 "VALUES (:u, :v, 'draft')"), {"u": user_id, "v": version})
         await conn.execute(text(
@@ -263,6 +323,20 @@ async def edit_profile(request: Request, idempotency_key: str | None = Header(de
             "ORDER BY created_at"), {"v": version, "o": newest.profile_version})
         return 201, {"draft_id": version}
     return await idempotent(user_id, idempotency_key, await request.body(), effect)
+
+
+@app.post("/v1/profile/discard")
+async def discard_draft(draft_id: int, user_id: UUID = Depends(limited_user)) -> dict:
+    """Throw away a draft that was never confirmed. The confirmed profile is untouched."""
+    async with user_tx(user_id) as conn:
+        head = (await conn.execute(text("SELECT status FROM candidate_profile WHERE profile_version = :v"),
+                                   {"v": draft_id})).first()
+        if head is None or head.status not in ("draft", "discarded"):
+            raise HTTPException(409, "only an unconfirmed draft can be discarded")
+        await conn.execute(text("DELETE FROM profile_item WHERE profile_version = :v"), {"v": draft_id})
+        await conn.execute(text("UPDATE candidate_profile SET status = 'discarded' WHERE profile_version = :v"),
+                           {"v": draft_id})
+    return {"discarded": draft_id}
 
 
 # -- jobs (INT-05, INT-08) -----------------------------------------------------------------------------------

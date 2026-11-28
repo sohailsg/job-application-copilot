@@ -24,12 +24,15 @@ async def save_preferences(conn, user_id, prefs: dict) -> None:
         {"u": str(user_id), "p": json.dumps(prefs)})
 
 
+SECTIONS = ("experience", "project", "education", "skill_use", "achievement", "certification", "activity", "other")
+
+
 def section_of(data: dict, kind: str) -> str:
-    """experience, project, education or skill. Older rows (and the seed) carry no section: infer it."""
+    """Which part of the profile a point belongs to. Older rows (and the seed) carry no section: infer it."""
     if kind == "skill":
         return "skill"
     section = data.get("section")
-    if section in ("experience", "project", "education"):
+    if section in SECTIONS:
         return section
     title = (data.get("title") or "").lower()
     if any(w in title for w in ("education", "university", "college", "b.tech", "degree", "school")):
